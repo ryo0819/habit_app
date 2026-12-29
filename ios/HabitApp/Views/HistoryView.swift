@@ -1,7 +1,7 @@
 import SwiftData
 import SwiftUI
 
-/// 「記録」タブ（案Aから）。月のカレンダーで過去を見返し、日付を選ぶとその日の習慣を付け直せる。
+/// 「記録」ページ（案Aから）。月のカレンダーで過去を見返し、日付を選ぶとその日の習慣を付け直せる。
 struct HistoryView: View {
     @Query(filter: #Predicate<Habit> { !$0.isArchived },
            sort: [SortDescriptor(\Habit.reminderHour), SortDescriptor(\Habit.reminderMinute)])
@@ -31,6 +31,7 @@ struct HistoryView: View {
                 }
             }
             .navigationTitle("記録")
+            .menuToolbar()
         }
     }
 }

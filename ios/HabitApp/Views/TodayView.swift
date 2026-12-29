@@ -1,7 +1,7 @@
 import SwiftData
 import SwiftUI
 
-/// 「今日」タブ（案Bから）。上の週の帯で日を選び、時刻順のタイムラインで完了を付ける。
+/// 「習慣」ページ（もとの「今日」タブ、案Bから）。上の週の帯で日を選び、時刻順のタイムラインで完了を付ける。
 struct TodayView: View {
     @Environment(\.modelContext) private var context
     @Query(filter: #Predicate<Habit> { !$0.isArchived },
@@ -47,6 +47,7 @@ struct TodayView: View {
                 }
             }
             .navigationTitle(title)
+            .menuToolbar()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 Button { showingNew = true } label: { Image(systemName: "plus") }

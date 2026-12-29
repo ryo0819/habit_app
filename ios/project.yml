@@ -9,21 +9,43 @@ settings:
   base:
     SWIFT_VERSION: "5.0"
     DEVELOPMENT_TEAM: ""               # Xcode の Signing で選ぶか、チームIDを入れる
+    # アプリのバンドルID。ウィジェットはこの後ろに .CountdownWidget を付けたものになる。
+    # 自分のものに変えるのはここ1か所だけでよい。
+    APP_BUNDLE_ID: com.example.habitapp
 targets:
   HabitApp:
     type: application
     platform: iOS
-    sources: [HabitApp]
+    sources: [HabitApp, Shared]
+    dependencies:
+      - target: CountdownWidget        # ウィジェットをアプリに入れる
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.example.habitapp
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID)
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: 習慣
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
         TARGETED_DEVICE_FAMILY: "1"
-        MARKETING_VERSION: "0.1.0"
-        CURRENT_PROJECT_VERSION: "1"
+        MARKETING_VERSION: "0.2.0"
+        CURRENT_PROJECT_VERSION: "2"
+  CountdownWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: CountdownWidget
+        excludes: [Info.plist]
+      - Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID).CountdownWidget
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: CountdownWidget/Info.plist
+        INFOPLIST_KEY_CFBundleDisplayName: 残り日数
+        TARGETED_DEVICE_FAMILY: "1"
+        MARKETING_VERSION: "0.2.0"
+        CURRENT_PROJECT_VERSION: "2"
+        SKIP_INSTALL: YES
   HabitAppTests:
     type: bundle.unit-test
     platform: iOS
