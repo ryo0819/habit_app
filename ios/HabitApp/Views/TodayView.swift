@@ -1,0 +1,106 @@
+import SwiftData
+import SwiftUI
+
+/// 「今日」タブ（案Bから）。上の週の帯で日を選び、時刻順のタイムラインで完了を付ける。
+struct TodayView: View {
+    @Environment(\.modelContext) private var context
+    @Query(filter: #Predicate<Habit> { !$0.isArchived },
+           sort: [SortDescriptor(\Habit.reminderHour), SortDescriptor(\Habit.reminderMinute)])
+    private var habits: [Habit]
+    @Query private var logs: [HabitLog]
+
+    @State private var selected = Calendar.current.startOfDay(for: .now)
+    @State private var showingNew = false
+    @State private var editing: Habit?
+
+    var body: some View {
+        let counts = Dictionary(grouping: logs, by: \.dayKey).mapValues(\.count)
+        let dayKey = DayKey.make(selected)
+        let todays = habits.filter { $0.isScheduled(on: selected) }
+        NavigationStack {
+            VStack(spacing: 0) {
+                WeekStripView(selected: $selected) { day in
+                    let total = habits.filter { $0.isScheduled(on: day) }.count
+                    return total == 0 ? 0 : min(1, Double(counts[DayKey.make(day)] ?? 0) / Double(total))
+                }
+                .padding(.horizontal, 8)
+                .padding(.bottom, 8)
+                List {
+                    Section {
+                        ForEach(todays) { habit in
+                            TimelineRow(habit: habit, done: habit.isDone(on: dayKey)) {
+                                HabitStore(context: context).toggle(habit, on: dayKey)
+                            }
+                            .swipeActions { Button("編集") { editing = habit } }
+                            .listRowSeparator(.hidden)
+                        }
+                    } header: {
+                        Text("\(todays.filter { $0.isDone(on: dayKey) }.count) / \(todays.count) 完了")
+                    }
+                }
+                .listStyle(.plain)
+                .overlay {
+                    if habits.isEmpty {
+                        ContentUnavailableView("習慣がありません", systemImage: "checklist",
+                                               description: Text("右上の＋から追加してください"))
+                    }
+                }
+            }
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                Button { showingNew = true } label: { Image(systemName: "plus") }
+                    .accessibilityLabel("習慣を追加")
+            }
+            .sheet(isPresented: $showingNew) { HabitEditorView(habit: nil) }
+            .sheet(item: $editing) { HabitEditorView(habit: $0) }
+            // 日付が変わったら今日に戻す
+            .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
+                selected = Calendar.current.startOfDay(for: .now)
+            }
+        }
+    }
+
+    private var title: String {
+        let text = selected.formatted(.dateTime.month().day().weekday())
+        return Calendar.current.isDateInToday(selected) ? "\(text) 今日" : text
+    }
+}
+
+struct TimelineRow: View {
+    let habit: Habit
+    let done: Bool
+    let toggle: () -> Void
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Text(habit.timeText)
+                .font(.subheadline).monospacedDigit()
+                .foregroundStyle(.secondary)
+                .frame(width: 48, alignment: .leading)
+                .padding(.top, 14)
+            Circle()
+                .fill(done ? Color.accentColor : Color.clear)
+                .overlay(Circle().stroke(done ? Color.accentColor : Color.secondary, lineWidth: 2))
+                .frame(width: 12, height: 12)
+                .padding(.top, 18)
+            Button(action: toggle) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(habit.name).font(.headline)
+                        Text(done ? "完了" : "未完了").font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Image(systemName: done ? "checkmark.square.fill" : "square")
+                        .font(.title2)
+                        .foregroundStyle(done ? Color.accentColor : Color.secondary)
+                }
+                .padding(12)
+                .frame(minHeight: 64)
+                .background(.background.secondary, in: RoundedRectangle(cornerRadius: 14))
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(done ? .isSelected : [])
+        }
+    }
+}

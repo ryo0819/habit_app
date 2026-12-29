@@ -1,0 +1,15 @@
+# Xcode
+DerivedData/
+build/
+*.xcuserstate
+xcuserdata/
+*.xcscmblueprint
+*.xccheckout
+# Swift Package Manager
+.build/
+.swiftpm/
+# macOS
+.DS_Store
+
+# XcodeGen が作るプロジェクト（project.yml から作り直せる）
+ios/HabitApp.xcodeproj/

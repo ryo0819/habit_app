@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>習慣アプリのプロトタイプ</title>
+<meta name="claude:search" content="自作するiPhoneの習慣管理アプリのプロトタイプです。週の帯と時刻順のタイムラインで今日の習慣に完了を付け、月のカレンダーで過去の記録を見返し、記録をJSONで書き出して読み込み直せます。スマホの画面の形で操作できる、習慣トラッカーのモックアップです。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#dff1f7);--sub:light-dark(#33515d,#a9c7d2);--card:light-dark(#ffffff,#0c3242);--line:light-dark(#b9d9e4,#1c4a5c);--hot:#ff2e7e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans JP","Hiragino Sans",system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.top{max-width:1240px;margin:0 auto;padding:28px 16px 4px}
+.top h1{font:700 clamp(28px,5vw,44px)/1.1 "Space Grotesk","Noto Sans JP",sans-serif;margin:0 0 8px}
+.top p{margin:0;color:var(--sub);max-width:64ch}
+main{max-width:1240px;margin:0 auto;padding:20px 16px 64px}
+.plan{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:32px;align-items:start}
+.stage{display:flex;flex-direction:column;gap:10px;align-items:center;position:sticky;top:16px}
+.tools{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.tools button{min-height:44px;padding:0 16px;border-radius:999px;border:2px solid var(--ink);background:transparent;font-weight:500}
+.tools button.pri{background:var(--hot);border-color:var(--hot);color:#fff}
+.notes{background:var(--card);border-radius:20px;padding:22px 24px}
+.notes h2{margin:0 0 6px;font:700 26px/1.25 "Noto Sans JP",sans-serif}
+.notes h3{font-size:17px;margin:22px 0 6px}
+.notes ul{margin:0;padding-left:1.3em}.notes li{margin:3px 0}
+.notes code{font-size:14px;background:var(--bg);padding:1px 6px;border-radius:6px;overflow-wrap:anywhere}
+.notes pre{background:var(--bg);border-radius:12px;padding:12px 14px;font-size:13px;line-height:1.5;overflow-x:auto;margin:6px 0 0}
+.sched{list-style:none;padding:0!important;display:grid;gap:6px}
+.sched li{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;background:var(--bg);border-radius:10px;padding:6px 10px;margin:0}
+.sched li span{margin-left:auto;font-size:13px;color:var(--sub)}
+.mix{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px;margin:14px 0 4px}
+.mix div{background:var(--bg);border-radius:12px;padding:10px 14px}.mix b{display:block}.mix span{font-size:14px;color:var(--sub)}
+.small{font-size:13px;color:var(--sub);margin:8px 0 0}
+@media(max-width:860px){.plan{grid-template-columns:minmax(0,1fr)}.stage{position:static}}
+
+/* phone */
+.phone{--acc:#0b7a7c;--ink2:#14202b;--sub2:#55606b;--line2:#e1e5ea;width:min(390px,100%);height:780px;border-radius:46px;border:10px solid #0b0b0c;overflow:hidden;position:relative;box-shadow:0 18px 40px rgb(6 34 46/.25);font-family:-apple-system,"Hiragino Sans","Noto Sans JP",system-ui,sans-serif;color-scheme:light;background:#f6f7f9;color:var(--ink2)}
+@media(max-width:600px){.phone{height:min(720px,calc(100vh - 110px));min-height:560px;border-width:6px;border-radius:32px}}
+.scr{position:absolute;inset:0;display:flex;flex-direction:column;overflow:hidden}
+.body{flex:1;overflow-y:auto;padding:0 18px 18px}
+.pad{padding-top:44px}
+.tb{display:flex;border-top:1px solid var(--line2);background:#fff;padding:6px 0 18px}
+.tb button{flex:1;border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;min-height:48px;color:var(--sub2)}
+.tb button[aria-current=page]{color:var(--acc)}
+.tb svg{width:24px;height:24px}
+svg{flex:none}
+.hd{display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:10px}
+.hd p{margin:0;color:var(--sub2);font-size:14px}.hd h2{margin:0;font-size:30px;line-height:1.15}
+.plus{width:44px;height:44px;border-radius:12px;border:0;background:var(--acc);color:#fff;display:grid;place-items:center}
+.top2{background:#fff;margin:0 -18px;padding:44px 12px 10px;border-bottom:1px solid var(--line2);position:sticky;top:0;z-index:2}
+.ti{display:flex;align-items:center;justify-content:space-between;padding:0 6px}
+.ti h2{margin:0;font-size:24px}.ti small{font-size:15px;color:var(--sub2);font-weight:400}
+.wk{display:flex;align-items:center;margin-top:8px}
+.arr{width:44px;height:44px;border-radius:50%;border:0;background:transparent;font-size:24px;color:var(--acc);flex:none}
+.wk .arr{width:32px}
+.arr:disabled{opacity:.3}
+.days{flex:1;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
+.d{border:0;background:none;border-radius:12px;padding:4px 0 6px;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:60px;color:var(--ink2)}
+.d span{font-size:11px;color:var(--sub2)}.d b{font-size:16px}
+.d i{width:16px;height:16px;border-radius:50%;background:conic-gradient(var(--acc) calc(var(--r)*360deg),#dfe4e8 0);-webkit-mask:radial-gradient(circle,transparent 4px,#000 5px);mask:radial-gradient(circle,transparent 4px,#000 5px)}
+.d.on{background:var(--acc);color:#fff}.d.on span{color:#d8f1f1}.d.on i{background:conic-gradient(#fff calc(var(--r)*360deg),rgb(255 255 255/.35) 0)}
+.d.td:not(.on) b{color:var(--acc)}
+.d:disabled{opacity:.4}
+.prog{margin:14px 4px 0;font-size:14px;color:var(--sub2)}
+.tl{list-style:none;margin:6px 0 0;padding:0}
+.it{display:grid;grid-template-columns:48px 18px minmax(0,1fr);align-items:stretch}
+.it time{font-size:14px;color:var(--sub2);padding-top:16px;font-variant-numeric:tabular-nums}
+.ln{position:relative}.ln::before{content:"";position:absolute;left:8px;top:0;bottom:0;width:2px;background:#dfe4e8}
+.ln::after{content:"";position:absolute;left:3px;top:20px;width:12px;height:12px;border-radius:50%;background:#fff;border:2px solid #9aa6b1}
+.it.dn .ln::after{background:var(--acc);border-color:var(--acc)}
+.card{width:100%;margin:6px 0;border:0;background:#fff;border-radius:14px;padding:12px 14px;display:grid;grid-template-columns:minmax(0,1fr) 32px;gap:2px 10px;text-align:left;min-height:64px;box-shadow:0 1px 0 var(--line2);color:var(--ink2)}
+.nm{font-size:16px;font-weight:600}.st{font-size:13px;color:var(--sub2);grid-column:1}
+.ck{grid-column:2;grid-row:1/3;align-self:center;width:30px;height:30px;border-radius:9px;border:2px solid #9aa6b1;display:grid;place-items:center;color:#fff}
+.card[aria-pressed=true] .ck{background:var(--acc);border-color:var(--acc)}
+.msg{margin:24px 8px;color:var(--sub2);text-align:center}
+.mh{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.mh h3{margin:0;font-size:19px}
+.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;background:#fff;border-radius:14px;padding:8px}
+.grid .wd{text-align:center;font-size:12px;color:var(--sub2);padding:2px 0}
+.day{border:0;background:none;min-height:46px;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:15px;color:var(--ink2)}
+.day i{width:9px;height:9px;border-radius:50%;background:conic-gradient(var(--acc) calc(var(--r)*360deg),#d6d6dc 0)}
+.day:disabled{color:#b5b5bb}.day:disabled i{visibility:hidden}
+.day.on{background:var(--acc);color:#fff}.day.on i{background:conic-gradient(#fff calc(var(--r)*360deg),rgb(255 255 255/.35) 0)}
+.day.td:not(.on) span{color:var(--acc);font-weight:700}
+.h4{margin:16px 4px 6px;font-size:15px;color:var(--sub2);font-weight:600}
+.list{list-style:none;margin:0;padding:0;background:#fff;border-radius:14px;overflow:hidden}
+.list li+li{border-top:1px solid var(--line2)}
+.row{width:100%;display:flex;align-items:center;gap:12px;border:0;background:none;padding:12px 14px;min-height:56px;text-align:left;color:var(--ink2)}
+.rc{width:28px;height:28px;border-radius:50%;border:2px solid #b5b5bb;display:grid;place-items:center;color:#fff}
+.row[aria-pressed=true] .rc{background:var(--acc);border-color:var(--acc)}
+.row[aria-pressed=true] .rn{color:var(--sub2);text-decoration:line-through}
+.rn{flex:1;font-size:17px}.rt{color:var(--sub2);font-size:15px}
+.sec{margin:0 4px 6px;font-size:13px;color:var(--sub2);font-weight:600}
+.cell{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;border:0;background:none;padding:12px 14px;min-height:52px;text-align:left;font-size:16px;color:var(--ink2)}
+.cell span{color:var(--sub2);font-size:14px}
+.cell.link{color:var(--acc);font-weight:600}
+.foot{margin:6px 4px 18px;font-size:13px;color:var(--sub2)}
+.sheet-bg{position:absolute;inset:0;background:rgb(0 0 0/.35);display:flex;align-items:flex-end;z-index:10}
+.sheet{width:100%;max-height:92%;overflow-y:auto;background:#fff;border-radius:22px 22px 0 0;padding:20px 20px 34px;display:flex;flex-direction:column;gap:8px}
+.sheet h3{margin:0 0 4px;font-size:18px}
+.sheet label{font-size:14px;font-weight:600}
+.sheet input,.sheet textarea{font:inherit;font-size:16px;min-height:44px;padding:8px 12px;border-radius:12px;border:1px solid var(--line2);background:#f6f7f9;color:var(--ink2)}
+.sheet textarea{font:13px/1.45 ui-monospace,Menlo,monospace;min-height:150px;resize:vertical}
+.sheet input[type=file]{font-size:14px;padding:10px}
+.hint{margin:0;font-size:13px;color:var(--sub2)}
+.sheet .btns{display:flex;gap:10px;margin-top:6px;flex-wrap:wrap}
+.sheet .btns button{flex:1 1 120px;min-height:46px;border-radius:12px;border:0;font-weight:600;background:var(--line2);color:var(--ink2)}
+.sheet .btns .go{background:var(--acc);color:#fff}
+.sheet .btns .warn{background:#b42318;color:#fff}
+.sheet .btns button:disabled{opacity:.45}
+.pv{background:#eef7f7;border-radius:12px;padding:10px 12px;font-size:14px;margin:0}
+.pv.bad{background:#fdecea;color:#8a1c12}
+.ok{background:#e7f6ec;color:#14532d;border-radius:12px;padding:10px 12px;font-size:14px;margin:0}
+.banner{position:absolute;left:8px;right:8px;top:10px;z-index:20}
+.bn{background:rgb(245 245 247/.97);color:#111;border-radius:22px;padding:12px 14px;box-shadow:0 10px 30px rgb(0 0 0/.3);animation:drop .35s ease-out}
+@keyframes drop{from{transform:translateY(-30px);opacity:0}}
+@media(prefers-reduced-motion:reduce){.bn{animation:none}}
+.bn-h{display:flex;gap:8px;align-items:center;font-size:13px;color:#444}.bn-h span:last-child{margin-left:auto}
+.bn-ic{width:20px;height:20px;border-radius:6px;background:var(--acc)}
+.bn-t{margin:6px 0 0;font-weight:700}.bn-b{margin:0;font-size:14px}
+.bn-a{display:flex;gap:8px;margin-top:10px}.bn-a button{flex:1;min-height:44px;border-radius:12px;border:0;background:#e4e4ea;font-weight:600;color:#111}
+.bn-a button:first-child{background:var(--acc);color:#fff}
+</style>
+</head>
+<body>
+<header class="top">
+<h1>習慣アプリのプロトタイプ</h1>
+<p>案Bの「今日」の画面と案Aの記録のカレンダーを組み合わせ、記録の書き出しと読み込みを足しました。データはiPhoneの中だけに保存します。</p>
+</header>
+
+<main class="plan">
+<div class="stage">
+<div class="tools"><button class="pri" data-test>通知を試す</button><button data-reset>見本に戻す</button></div>
+<div class="phone" id="ph"><div class="scr"></div><div class="banner" aria-live="polite"></div></div>
+<p class="small">習慣と記録は見本です。触った内容はこのブラウザにだけ残ります。</p>
+</div>
+
+<div class="notes">
+<h2>画面は3つのタブです</h2>
+<div class="mix">
+<div><b>今日</b><span>案Bから。週の帯で日を選び、時刻順のタイムラインで完了を付けます</span></div>
+<div><b>記録</b><span>案Aから。月のカレンダーで達成度を見て、日付を選ぶと過去の日も付け直せます</span></div>
+<div><b>設定</b><span>新しく追加。記録の書き出しと読み込み</span></div>
+</div>
+
+<h3>予約される通知（いまの習慣から）</h3>
+<ul class="sched" id="sched"></ul>
+<p class="small">習慣ごとに「毎日この時刻」のくり返し通知を1件ずつ予約します。完了したかどうかでは止めないので、前の日の状態に左右されません。通知の「完了にする」は、通知が届いた日の記録になります。</p>
+
+<h3>データの持ち方</h3>
+<ul>
+<li><code>Habit</code>：名前、通知の時刻、曜日、並び順</li>
+<li><code>HabitLog</code>：どの習慣を、どの日（<code>2026-12-29</code> のような日付の文字列）に完了したか。日付ごとに1件なので、ほかの日に影響しません</li>
+<li>保存はSwiftDataで、iPhoneの中だけ。カレンダーへの書き込みとiCloud同期はやめました</li>
+</ul>
+
+<h3>書き出しと読み込み</h3>
+<ul>
+<li><b>書き出す：</b>習慣と全部の記録を1つのJSONファイルにします。iPhoneでは「ファイル」アプリやiCloud Driveなど、好きな場所に保存できます</li>
+<li><b>読み込む：</b>そのファイルを選ぶと、中身の件数を確かめてから取り込みます</li>
+<li><b>足りない分を追加：</b>今ある習慣と記録はそのまま。ファイルにだけあるものを足します。同じ習慣・同じ日の記録は二重になりません</li>
+<li><b>全部置き換える：</b>今のデータを消して、ファイルの中身にします。機種変更やデータが消えたときの復元用で、2回押して確かめます</li>
+<li>読み込んだあと、通知を予約し直します</li>
+</ul>
+<pre>{
+  "format": "habit-backup",
+  "version": 1,
+  "exportedAt": "2026-12-29T17:00:00+09:00",
+  "habits": [{ "id": "…", "name": "朝のストレッチ",
+    "hour": 7, "minute": 0, "weekdays": [1,2,3,4,5,6,7], "sortOrder": 0 }],
+  "logs": [{ "habitID": "…", "dayKey": "2026-12-28",
+    "completedAt": "2026-12-28T07:05:12+09:00" }]
+}</pre>
+
+<h3>Xcodeに移すファイル</h3>
+<ul>
+<li><code>App/</code>：HabitApp</li>
+<li><code>Models/</code>：Habit、HabitLog、DayKey</li>
+<li><code>Services/</code>：HabitStore、NotificationScheduler、NotificationDelegate、Backup</li>
+<li><code>Views/</code>：TodayView、WeekStripView、HistoryView、MonthGrid、SettingsView、HabitEditorView</li>
+</ul>
+<p class="small">3案を比べたときのページとコードは、共有フォルダの habit-app/archive に残してあります。</p>
+</div>
+</main>
+
+<script>
+{
+const pad=n=>String(n).padStart(2,'0');
+const key=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const fromKey=k=>{const[y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
+const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const today=()=>{const d=new Date();d.setHours(0,0,0,0);return d};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const WD='日月火水木金土';
+const md=d=>`${d.getMonth()+1}月${d.getDate()}日（${WD[d.getDay()]}）`;
+const tm=h=>`${pad(h.hour)}:${pad(h.minute)}`;
+const isoLocal=d=>{const o=-d.getTimezoneOffset(),s=o>=0?'+':'-',a=Math.abs(o);return`${key(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}${s}${pad(Math.floor(a/60))}:${pad(a%60)}`};
+const I={
+ plus:'<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" fill="none"/></svg>',
+ tick:'<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>',
+ list:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/><circle cx="4.5" cy="6" r="1.5" fill="currentColor"/><circle cx="4.5" cy="12" r="1.5" fill="currentColor"/><circle cx="4.5" cy="18" r="1.5" fill="currentColor"/></svg>',
+ cal:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3" stroke="currentColor" stroke-width="2" fill="none"/><path d="M3.5 10h17M8 3v4M16 3v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+ gear:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2" stroke="currentColor" stroke-width="2" fill="none"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M5.5 18.5l2.1-2.1M16.4 7.6l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>'
+};
+function rnd(s){let x=2166136261;for(const c of s)x=Math.imul(x^c.charCodeAt(0),16777619);return((x>>>0)%1000)/1000}
+const ALL=[1,2,3,4,5,6,7];
+function seed(){
+ const habits=[{id:'h1',name:'朝のストレッチ',hour:7,minute:0},{id:'h2',name:'水を1杯飲む',hour:8,minute:30},{id:'h3',name:'英語を15分',hour:21,minute:0},{id:'h4',name:'日記を書く',hour:22,minute:30}].map((h,i)=>({...h,weekdays:ALL,sortOrder:i}));
+ const rate={h1:.85,h2:.72,h3:.55,h4:.66},logs={},t=today();
+ for(let i=1;i<=100;i++){const d=addDays(t,-i),k=key(d);for(const h of habits)if(rnd(k+h.id)<rate[h.id]){const c=new Date(d);c.setHours(h.hour,h.minute+Math.floor(rnd(h.id+k)*40));(logs[k]||(logs[k]={}))[h.id]=isoLocal(c)}}
+ const n=new Date();logs[key(t)]={h1:isoLocal(n),h2:isoLocal(n)};
+ return{habits,logs,next:5,lastExport:null};
+}
+const NS='habitproto.v2';
+function load(){try{const s=JSON.parse(localStorage.getItem(NS));if(s&&Array.isArray(s.habits)&&s.logs)return s}catch(e){}return seed()}
+function save(){try{localStorage.setItem(NS,JSON.stringify(S))}catch(e){}}
+let S=load();
+const freshUI=()=>({tab:'today',sel:key(today()),month:new Date(today().getFullYear(),today().getMonth(),1),hsel:key(today()),sheet:null,imp:null,impText:'',sure:false,result:''});
+let U=freshUI();
+const done=(k,h)=>!!(S.logs[k]&&S.logs[k][h]);
+const sorted=()=>[...S.habits].sort((x,y)=>x.hour*60+x.minute-(y.hour*60+y.minute));
+const count=k=>S.habits.filter(h=>done(k,h.id)).length;
+const ratio=k=>S.habits.length?count(k)/S.habits.length:0;
+const logCount=()=>Object.values(S.logs).reduce((n,d)=>n+Object.keys(d).length,0);
+function toggle(k,h){const day=S.logs[k]||(S.logs[k]={});if(day[h])delete day[h];else day[h]=isoLocal(new Date());if(!Object.keys(day).length)delete S.logs[k];save()}
+
+function exportJSON(){
+ const logs=[];for(const k of Object.keys(S.logs).sort())for(const[h,at]of Object.entries(S.logs[k]))logs.push({habitID:h,dayKey:k,completedAt:at});
+ return JSON.stringify({format:'habit-backup',version:1,exportedAt:isoLocal(new Date()),habits:sorted().map(({id,name,hour,minute,weekdays,sortOrder})=>({id,name,hour,minute,weekdays,sortOrder})),logs},null,2);
+}
+function parseBackup(text){
+ let o;try{o=JSON.parse(text)}catch(e){return{error:'JSONとして読めませんでした。ファイルの中身を確かめてください。'}}
+ if(!o||o.format!=='habit-backup')return{error:'このアプリの書き出しファイルではないようです。'};
+ if(o.version!==1)return{error:'対応していない版のファイルです。'};
+ if(!Array.isArray(o.habits)||!Array.isArray(o.logs))return{error:'習慣か記録の欄が見つかりません。'};
+ const dk=/^\d{4}-\d{2}-\d{2}$/;
+ const habits=o.habits.filter(h=>h&&typeof h.id==='string'&&typeof h.name==='string'&&Number.isInteger(h.hour)&&Number.isInteger(h.minute)&&h.hour>=0&&h.hour<24&&h.minute>=0&&h.minute<60).map(h=>{const w=Array.isArray(h.weekdays)?h.weekdays.filter(x=>Number.isInteger(x)&&x>=1&&x<=7):[];return{id:h.id,name:h.name.slice(0,60),hour:h.hour,minute:h.minute,weekdays:w.length?w:ALL,sortOrder:Number.isInteger(h.sortOrder)?h.sortOrder:0}});
+ const ids=new Set(habits.map(h=>h.id));
+ const logs=o.logs.filter(l=>l&&ids.has(l.habitID)&&dk.test(l.dayKey||'')).map(l=>({habitID:l.habitID,dayKey:l.dayKey,completedAt:typeof l.completedAt==='string'?l.completedAt:l.dayKey}));
+ const skipped=(o.habits.length-habits.length)+(o.logs.length-logs.length);
+ const days=logs.map(l=>l.dayKey).sort();
+ return{habits,logs,skipped,from:days[0],to:days[days.length-1]};
+}
+function applyBackup(b,mode){
+ if(mode==='replace'){S.habits=[];S.logs={}}
+ const have=new Set(S.habits.map(h=>h.id));let addH=0,addL=0;
+ for(const h of b.habits)if(!have.has(h.id)){S.habits.push(h);have.add(h.id);addH++}
+ for(const l of b.logs){const day=S.logs[l.dayKey]||(S.logs[l.dayKey]={});if(!day[l.habitID]){day[l.habitID]=l.completedAt;addL++}}
+ save();
+ return mode==='replace'?`置き換えました。習慣 ${S.habits.length}件、記録 ${logCount()}件になりました。通知も予約し直しました。`:`習慣 ${addH}件と記録 ${addL}件を追加しました。もとからあった分はそのままです。通知も予約し直しました。`;
+}
+
+function tabbar(){return`<nav class="tb" aria-label="タブ">${[['today','今日',I.list],['hist','記録',I.cal],['set','設定',I.gear]].map(([id,l,ic])=>`<button data-act="tab" data-t="${id}" aria-current="${id===U.tab?'page':'false'}">${ic}<span>${l}</span></button>`).join('')}</nav>`}
+function rToday(){
+ const t=today(),tk=key(t),sel=fromKey(U.sel),ws=addDays(sel,-sel.getDay());
+ const days=[...Array(7)].map((_,i)=>{const d=addDays(ws,i),k=key(d),fut=d>t;return`<button class="d${k===U.sel?' on':''}${k===tk?' td':''}" data-act="sel" data-k="${k}"${fut?' disabled':''} aria-label="${md(d)}"><span>${WD[d.getDay()]}</span><b>${d.getDate()}</b><i style="--r:${fut?0:ratio(k)}"></i></button>`}).join('');
+ const thisWeek=addDays(ws,7)>t;
+ const items=`<p class="prog">${count(U.sel)} / ${S.habits.length} 完了</p><ol class="tl">${sorted().map(h=>{const d=done(U.sel,h.id);return`<li class="it${d?' dn':''}"><time>${tm(h)}</time><span class="ln"></span><button class="card" data-act="tog" data-k="${U.sel}" data-h="${h.id}" aria-pressed="${d}"><span class="nm">${esc(h.name)}</span><span class="st">${d?'完了':'未完了'}</span><span class="ck">${d?I.tick:''}</span></button></li>`}).join('')}</ol>`;
+ return`<div class="top2"><div class="ti"><h2>${sel.getMonth()+1}月${sel.getDate()}日<small>（${WD[sel.getDay()]}）${U.sel===tk?' 今日':''}</small></h2><button class="plus" data-act="add" aria-label="習慣を追加">${I.plus}</button></div>
+ <div class="wk"><button class="arr" data-act="wk" data-d="-7" aria-label="前の週">‹</button><div class="days">${days}</div><button class="arr" data-act="wk" data-d="7" aria-label="次の週"${thisWeek?' disabled':''}>›</button></div></div>${S.habits.length?items:'<p class="msg">右上の＋から習慣を追加してください。</p>'}`;
+}
+function rowH(k,h){const d=done(k,h.id);return`<li><button class="row" data-act="tog" data-k="${k}" data-h="${h.id}" aria-pressed="${d}"><span class="rc">${d?I.tick:''}</span><span class="rn">${esc(h.name)}</span><span class="rt">${tm(h)}</span></button></li>`}
+function rHist(){
+ const t=today(),tk=key(t),m=U.month,y=m.getFullYear(),mo=m.getMonth(),dim=new Date(y,mo+1,0).getDate();
+ let cells=[...WD].map(w=>`<span class="wd">${w}</span>`).join('')+'<span></span>'.repeat(m.getDay());
+ for(let i=1;i<=dim;i++){const d=new Date(y,mo,i),k=key(d),fut=d>t;cells+=`<button class="day${k===U.hsel?' on':''}${k===tk?' td':''}" data-act="hsel" data-k="${k}"${fut?' disabled':''} aria-label="${mo+1}月${i}日 ${count(k)}件完了"><span>${i}</span><i style="--r:${ratio(k)}"></i></button>`}
+ const nextOk=new Date(y,mo+1,1)<=t;
+ return`<div class="pad"><div class="hd"><div><p>過去の記録</p><h2>記録</h2></div></div>
+ <div class="mh"><button class="arr" data-act="mon" data-d="-1" aria-label="前の月">‹</button><h3>${y}年${mo+1}月</h3><button class="arr" data-act="mon" data-d="1" aria-label="次の月"${nextOk?'':' disabled'}>›</button></div>
+ <div class="grid">${cells}</div>
+ <p class="h4">${md(fromKey(U.hsel))}の記録（${count(U.hsel)} / ${S.habits.length}）</p>
+ <ul class="list">${sorted().map(h=>rowH(U.hsel,h)).join('')}</ul></div>`;
+}
+function rSet(){
+ const le=S.lastExport?new Date(S.lastExport):null;
+ const last=le?`${md(le)} ${pad(le.getHours())}:${pad(le.getMinutes())}`:'まだありません';
+ return`<div class="pad"><div class="hd"><div><h2>設定</h2></div></div>
+ <p class="sec">バックアップ</p>
+ <ul class="list"><li><button class="cell link" data-act="exp">記録を書き出す<span>JSON</span></button></li><li><button class="cell link" data-act="imp">記録を読み込む<span>JSON</span></button></li></ul>
+ <p class="foot">最後に書き出した日時：${last}。iPhoneを替えるときやデータが消えたときに、書き出したファイルから戻せます。</p>
+ <p class="sec">いまのデータ</p>
+ <ul class="list"><li><div class="cell">習慣<span>${S.habits.length}件</span></div></li><li><div class="cell">完了の記録<span>${logCount()}件</span></div></li><li><div class="cell">予約中の通知<span>${S.habits.length}件（上限64件）</span></div></li><li><div class="cell">保存先<span>このiPhoneの中だけ</span></div></li></ul></div>`;
+}
+function sheetAdd(){return`<div class="sheet-bg"><form class="sheet" data-form="add"><h3>習慣を追加</h3><label for="add-name">名前</label><input id="add-name" name="name" required maxlength="30" autocomplete="off" placeholder="例：本を10ページ読む"><label for="add-time">通知する時刻</label><input id="add-time" name="time" type="time" value="07:00" required><p class="hint">毎日この時刻に通知します。完了したかどうかに関係なく鳴ります。</p><div class="btns"><button type="button" data-act="close">やめる</button><button type="submit" class="go">追加</button></div></form></div>`}
+function sheetExp(){return`<div class="sheet-bg"><div class="sheet" role="dialog" aria-label="記録を書き出す"><h3>記録を書き出す</h3><p class="hint">iPhoneアプリでは、ここで保存先（「ファイル」アプリ、iCloud Driveなど）を選びます。この見本では中身をコピーできます。</p><label for="exp-text">ファイルの中身（habit-backup-${key(today())}.json）</label><textarea id="exp-text" readonly>${esc(exportJSON())}</textarea>${U.result?`<p class="ok" role="status">${esc(U.result)}</p>`:''}<div class="btns"><button type="button" data-act="close">閉じる</button><button type="button" class="go" data-act="copy">コピーする</button></div></div></div>`}
+function sheetImp(){
+ const b=U.imp;let pv='';
+ if(b&&b.error)pv=`<p class="pv bad" role="status">${esc(b.error)}</p>`;
+ else if(b)pv=`<p class="pv" role="status">習慣 ${b.habits.length}件、記録 ${b.logs.length}件${b.from?`（${md(fromKey(b.from))}〜${md(fromKey(b.to))}）`:''}が入っています。${b.skipped?`読めなかった ${b.skipped}件は取り込みません。`:''}</p>`;
+ const ok=b&&!b.error;
+ const inner=U.result?`<p class="ok" role="status">${esc(U.result)}</p><div class="btns"><button type="button" class="go" data-act="close">閉じる</button></div>`:`
+ <label for="imp-file">書き出したファイルを選ぶ</label><input id="imp-file" type="file" accept=".json,application/json">
+ <label for="imp-text">または中身を貼り付ける</label><textarea id="imp-text" placeholder='{"format":"habit-backup", …}'>${esc(U.impText)}</textarea>
+ <div class="btns"><button type="button" data-act="check">中身を確かめる</button></div>${pv}
+ <div class="btns"><button type="button" class="go" data-act="merge"${ok?'':' disabled'}>足りない分を追加</button><button type="button" class="warn" data-act="replace"${ok?'':' disabled'}>${U.sure?'本当に置き換える':'全部置き換える'}</button></div>
+ <p class="hint">「全部置き換える」は今のデータを消してファイルの中身にします。2回押すと実行します。</p>
+ <div class="btns"><button type="button" data-act="close">やめる</button></div>`;
+ return`<div class="sheet-bg"><div class="sheet" role="dialog" aria-label="記録を読み込む"><h3>記録を読み込む</h3>${inner}</div></div>`;
+}
+function screen(){const b=U.tab==='today'?rToday():U.tab==='hist'?rHist():rSet();const sh=U.sheet==='add'?sheetAdd():U.sheet==='exp'?sheetExp():U.sheet==='imp'?sheetImp():'';return`<div class="body">${b}</div>${tabbar()}${sh}`}
+
+const ph=document.getElementById('ph'),scr=ph.querySelector('.scr'),banner=ph.querySelector('.banner');
+function render(focus){const y=scr.querySelector('.body')?.scrollTop||0;scr.innerHTML=screen();const nb=scr.querySelector('.body');if(nb)nb.scrollTop=y;
+ document.getElementById('sched').innerHTML=sorted().map(h=>`<li><b>${tm(h)}</b>${esc(h.name)}<span>毎日くり返し</span></li>`).join('')||'<li>まだありません</li>';
+ if(focus){const f=scr.querySelector(focus);if(f)f.focus()}}
+function notify(){
+ const tk=key(today()),hs=sorted();if(!hs.length)return;
+ const now=new Date(),hm=now.getHours()*60+now.getMinutes();
+ const h=hs.find(h=>!done(tk,h.id)&&h.hour*60+h.minute>=hm)||hs.find(h=>!done(tk,h.id))||hs[0];
+ banner.innerHTML=`<div class="bn" role="group" aria-label="通知の見本"><div class="bn-h"><span class="bn-ic"></span><b>習慣</b><span>今</span></div><p class="bn-t">${esc(h.name)}</p><p class="bn-b">${tm(h)} の習慣の時間です</p><div class="bn-a"><button data-act="ndone" data-h="${h.id}">完了にする</button><button data-act="nclose">あとで</button></div></div>`;
+ clearTimeout(banner._t);banner._t=setTimeout(()=>{banner.innerHTML=''},9000);
+}
+ph.addEventListener('click',async e=>{
+ const b=e.target.closest('[data-act]');if(!b||!ph.contains(b))return;
+ const a=b.dataset.act,t=today();let focus;
+ if(a==='tog')toggle(b.dataset.k,b.dataset.h);
+ else if(a==='tab')U.tab=b.dataset.t;
+ else if(a==='add'){U.sheet='add';focus='#add-name'}
+ else if(a==='close'){U.sheet=null;U.imp=null;U.impText='';U.sure=false;U.result=''}
+ else if(a==='sel')U.sel=b.dataset.k;
+ else if(a==='hsel')U.hsel=b.dataset.k;
+ else if(a==='wk'){let d=addDays(fromKey(U.sel),Number(b.dataset.d));if(d>t)d=t;U.sel=key(d)}
+ else if(a==='mon')U.month=new Date(U.month.getFullYear(),U.month.getMonth()+Number(b.dataset.d),1);
+ else if(a==='exp'){U.sheet='exp';U.result='';S.lastExport=Date.now();save()}
+ else if(a==='copy'){const ta=scr.querySelector('#exp-text');try{await navigator.clipboard.writeText(ta.value);U.result='コピーしました。'}catch(err){U.result='コピーできませんでした。中身を長押しして選んでください。'}}
+ else if(a==='imp'){U.sheet='imp';U.imp=null;U.impText='';U.sure=false;U.result=''}
+ else if(a==='check'){U.impText=scr.querySelector('#imp-text').value;U.imp=parseBackup(U.impText);U.sure=false}
+ else if(a==='merge'&&U.imp&&!U.imp.error)U.result=applyBackup(U.imp,'merge');
+ else if(a==='replace'&&U.imp&&!U.imp.error){if(!U.sure)U.sure=true;else{U.result=applyBackup(U.imp,'replace');U.sure=false}}
+ else if(a==='ndone'){const tk=key(t);if(!done(tk,b.dataset.h))toggle(tk,b.dataset.h);banner.innerHTML=''}
+ else if(a==='nclose'){banner.innerHTML='';return}
+ else return;
+ render(focus);
+});
+ph.addEventListener('change',e=>{
+ if(e.target.id!=='imp-file'||!e.target.files[0])return;
+ const f=e.target.files[0];
+ if(f.size>5e6){U.imp={error:'ファイルが大きすぎます（5MBまで）。'};render();return}
+ const r=new FileReader();r.onload=()=>{U.impText=String(r.result);U.imp=parseBackup(U.impText);U.sure=false;render()};r.readAsText(f);
+});
+ph.addEventListener('submit',e=>{
+ e.preventDefault();const f=e.target;if(f.dataset.form!=='add')return;
+ const name=f.elements.name.value.trim(),time=f.elements.time.value;if(!name||!time)return;
+ const[hh,mm]=time.split(':').map(Number);
+ S.habits.push({id:'h'+(S.next++),name,hour:hh,minute:mm,weekdays:ALL,sortOrder:S.habits.length});save();U.sheet=null;render();
+});
+document.querySelector('[data-test]').addEventListener('click',notify);
+document.querySelector('[data-reset]').addEventListener('click',()=>{S=seed();save();U=freshUI();banner.innerHTML='';render()});
+render();
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>

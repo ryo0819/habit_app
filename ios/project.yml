@@ -1,0 +1,39 @@
+# XcodeGen の設定。`brew install xcodegen` のあと、このフォルダで `xcodegen generate` を実行すると
+# HabitApp.xcodeproj ができる。.xcodeproj を Git に入れずに済むので、差分がきれいになる。
+name: HabitApp
+options:
+  bundleIdPrefix: com.example          # 自分のものに変える
+  deploymentTarget:
+    iOS: "17.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    DEVELOPMENT_TEAM: ""               # Xcode の Signing で選ぶか、チームIDを入れる
+targets:
+  HabitApp:
+    type: application
+    platform: iOS
+    sources: [HabitApp]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.habitapp
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: 習慣
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        TARGETED_DEVICE_FAMILY: "1"
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+  HabitAppTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [HabitAppTests]
+    dependencies:
+      - target: HabitApp
+schemes:
+  HabitApp:
+    build:
+      targets:
+        HabitApp: all
+    test:
+      targets: [HabitAppTests]
