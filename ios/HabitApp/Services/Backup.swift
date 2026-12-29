@@ -98,7 +98,8 @@ enum BackupService {
         )
     }
 
-    static func encode(_ file: BackupFile) throws -> Data {
+    /// 画面に関わらない処理なので MainActor から外している（JSONEncoder の日付変換クロージャから呼ぶため）
+    nonisolated static func encode(_ file: BackupFile) throws -> Data {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         encoder.dateEncodingStrategy = .custom { date, encoder in
@@ -110,7 +111,7 @@ enum BackupService {
 
     // MARK: 読み込み
 
-    static func decode(_ data: Data) throws -> BackupFile {
+    nonisolated static func decode(_ data: Data) throws -> BackupFile {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .custom { decoder in
             let c = try decoder.singleValueContainer()
@@ -136,7 +137,7 @@ enum BackupService {
     }
 
     /// 取り込める行だけを残した要約を作る
-    static func preview(_ file: BackupFile) -> BackupPreview {
+    nonisolated static func preview(_ file: BackupFile) -> BackupPreview {
         let validHabits = file.habits.filter(isValid)
         let ids = Set(validHabits.map(\.id))
         let validLogs = file.logs.filter { ids.contains($0.habitID) && DayKey.date(from: $0.dayKey) != nil }
@@ -196,14 +197,14 @@ enum BackupService {
 
     // MARK: -
 
-    private static func isValid(_ h: BackupFile.HabitRecord) -> Bool {
+    nonisolated private static func isValid(_ h: BackupFile.HabitRecord) -> Bool {
         !h.name.trimmingCharacters(in: .whitespaces).isEmpty
             && (0..<24).contains(h.hour) && (0..<60).contains(h.minute)
             && h.weekdays.allSatisfy { (1...7).contains($0) }
     }
 
     /// "2026-12-29T17:00:00+09:00" の形（端末のタイムゾーン付き）
-    private static func isoFormatter() -> ISO8601DateFormatter {
+    nonisolated private static func isoFormatter() -> ISO8601DateFormatter {
         let f = ISO8601DateFormatter()
         f.formatOptions = [.withInternetDateTime]
         f.timeZone = .current
