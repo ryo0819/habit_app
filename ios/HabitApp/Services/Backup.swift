@@ -6,15 +6,18 @@ import UniformTypeIdentifiers
 /// 書き出しファイルの中身。JSON で、人が読んでも分かる形にしている。
 ///
 /// ```json
-/// { "format": "habit-backup", "version": 1, "exportedAt": "2026-12-29T17:00:00+09:00",
+/// { "format": "habit-backup", "version": 2, "exportedAt": "2026-12-29T17:00:00+09:00",
 ///   "habits": [{ "id": "…", "name": "朝のストレッチ", "hour": 7, "minute": 0,
-///                "weekdays": [1,2,3,4,5,6,7], "sortOrder": 0 }],
+///                "weekdays": [1,2,3,4,5,6,7], "sortOrder": 0,
+///                "startDay": "2026-12-29", "endMode": "count", "endCount": 30 }],
 ///   "logs":   [{ "habitID": "…", "dayKey": "2026-12-28", "completedAt": "2026-12-28T07:05:12+09:00" }] }
 /// ```
 /// 形を変えるときは version を上げ、古い版も読めるようにする。
+/// - version 1：期間の項目なし（読み込むと、開始日は作成日かいちばん古い記録の日、終わりなし）
+/// - version 2：startDay・endMode（"never" / "date" / "count"）・endDay・endCount を追加
 struct BackupFile: Codable, Equatable {
     static let formatName = "habit-backup"
-    static let currentVersion = 1
+    static let currentVersion = 2
 
     var format: String = formatName
     var version: Int = currentVersion
@@ -31,6 +34,11 @@ struct BackupFile: Codable, Equatable {
         var sortOrder: Int
         var isArchived: Bool?
         var createdAt: Date?
+        // version 2 から
+        var startDay: String?
+        var endMode: String?
+        var endDay: String?
+        var endCount: Int?
     }
 
     struct LogRecord: Codable, Equatable {
@@ -89,7 +97,9 @@ enum BackupService {
             habits: habits.map {
                 .init(id: $0.id, name: $0.name, hour: $0.reminderHour, minute: $0.reminderMinute,
                       weekdays: $0.weekdays, sortOrder: $0.sortOrder,
-                      isArchived: $0.isArchived, createdAt: $0.createdAt)
+                      isArchived: $0.isArchived, createdAt: $0.createdAt,
+                      startDay: $0.effectiveStartKey, endMode: endModeName($0.endMode),
+                      endDay: $0.endDayKey, endCount: $0.endCount)
             },
             logs: logs.compactMap { log in
                 guard let id = log.habit?.id else { return nil }
@@ -171,6 +181,10 @@ enum BackupService {
                               weekdays: record.weekdays.isEmpty ? [1, 2, 3, 4, 5, 6, 7] : record.weekdays,
                               sortOrder: record.sortOrder, createdAt: record.createdAt ?? .now)
             habit.isArchived = record.isArchived ?? false
+            habit.startDayKey = record.startDay
+            habit.endMode = endMode(named: record.endMode)
+            habit.endDayKey = record.endDay
+            habit.endCount = record.endCount
             context.insert(habit)
             habitsByID[record.id] = habit
             addedHabits += 1
@@ -191,6 +205,8 @@ enum BackupService {
         }
 
         try context.save()
+        // 古い版のファイルから読んだ習慣は開始日が無いので、記録を入れたあとで埋める
+        HabitStore(context: context).fillMissingStartDays()
         NotificationScheduler.replaceAll(HabitStore(context: context).activeHabits())
         return ImportResult(addedHabits: addedHabits, addedLogs: addedLogs)
     }
@@ -201,6 +217,23 @@ enum BackupService {
         !h.name.trimmingCharacters(in: .whitespaces).isEmpty
             && (0..<24).contains(h.hour) && (0..<60).contains(h.minute)
             && h.weekdays.allSatisfy { (1...7).contains($0) }
+            && (h.startDay.map { DayKey.date(from: $0) != nil } ?? true)
+            && (h.endDay.map { DayKey.date(from: $0) != nil } ?? true)
+            && (h.endCount.map { $0 > 0 } ?? true)
+            && (h.endMode.map { name in HabitEndMode.allCases.contains { endModeName($0) == name } } ?? true)
+    }
+
+    /// ファイルに書く終わり方の名前
+    nonisolated private static func endModeName(_ mode: HabitEndMode) -> String {
+        switch mode {
+        case .never: "never"
+        case .onDay: "date"
+        case .afterCount: "count"
+        }
+    }
+
+    nonisolated private static func endMode(named name: String?) -> HabitEndMode {
+        HabitEndMode.allCases.first { endModeName($0) == name } ?? .never
     }
 
     /// "2026-12-29T17:00:00+09:00" の形（端末のタイムゾーン付き）

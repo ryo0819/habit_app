@@ -18,3 +18,15 @@ final class HabitLog {
         self.completedAt = completedAt
     }
 }
+
+extension Sequence where Element == HabitLog {
+    /// 習慣ごとの「完了した日の DayKey」の集合
+    func doneDayKeys() -> [UUID: Set<String>] {
+        var result: [UUID: Set<String>] = [:]
+        for log in self {
+            guard let id = log.habit?.id else { continue }
+            result[id, default: []].insert(log.dayKey)
+        }
+        return result
+    }
+}
