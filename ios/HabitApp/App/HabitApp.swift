@@ -9,6 +9,7 @@ struct HabitApp: App {
     private let container: ModelContainer
     private let notificationDelegate: NotificationDelegate
     @State private var router = AppRouter()
+    @Environment(\.scenePhase) private var scenePhase
 
     init() {
         do {
@@ -28,7 +29,14 @@ struct HabitApp: App {
                 .tint(CountdownPalette.accent)
                 .preferredColorScheme(.dark)
                 .task {
+                    // 期間の設定を足す前に作った習慣に、開始日（作成日）を入れておく
+                    HabitStore(context: container.mainContext).fillMissingStartDays()
                     _ = await NotificationScheduler.requestAuthorization()
+                    NotificationScheduler.rescheduleAll(HabitStore(context: container.mainContext).activeHabits())
+                }
+                // アプリに戻るたびに予約し直す。開始日を迎えた・終わりが近い・終わった習慣の通知を切り替えるため。
+                .onChange(of: scenePhase) { _, phase in
+                    guard phase == .active else { return }
                     NotificationScheduler.rescheduleAll(HabitStore(context: container.mainContext).activeHabits())
                 }
         }

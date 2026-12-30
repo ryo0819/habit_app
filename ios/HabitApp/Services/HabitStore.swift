@@ -36,6 +36,17 @@ struct HabitStore {
         return try? context.fetch(descriptor).first
     }
 
+    /// 開始日がまだ無い習慣（期間の設定を足す前に作ったもの、古い書き出しファイルから読んだもの）に、
+    /// 作成日（それより前に記録があればいちばん古い記録の日）を開始日として保存する。
+    /// 一度決めておけば、あとで古い記録を外しても開始日が動かない。
+    func fillMissingStartDays() {
+        let descriptor = FetchDescriptor<Habit>(predicate: #Predicate<Habit> { $0.startDayKey == nil })
+        let habits = (try? context.fetch(descriptor)) ?? []
+        guard !habits.isEmpty else { return }
+        for habit in habits { habit.startDayKey = habit.effectiveStartKey }
+        try? context.save()
+    }
+
     func activeHabits() -> [Habit] {
         let descriptor = FetchDescriptor<Habit>(predicate: #Predicate<Habit> { !$0.isArchived })
         return ((try? context.fetch(descriptor)) ?? []).sorted { $0.minutesOfDay < $1.minutesOfDay }
