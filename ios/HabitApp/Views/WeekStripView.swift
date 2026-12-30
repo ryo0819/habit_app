@@ -42,7 +42,6 @@ struct WeekStripView: View {
     }
 
     private func shift(_ days: Int) {
-        let moved = calendar.date(byAdding: .day, value: days, to: selected) ?? selected
-        selected = min(moved, calendar.startOfDay(for: .now))
+        selected = DayKey.shift(selected, by: days)
     }
 }

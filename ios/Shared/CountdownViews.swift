@@ -30,7 +30,7 @@ struct ProgressBar: View {
     }
 }
 
-/// 1年を1日1つの点で並べる。過ぎた日は赤、今日は白い輪。
+/// 1年を1日1つの点で並べる。過ぎた日は黒、残りの日は赤、今日は白い輪。
 struct YearDotsView: View {
     let progress: YearProgress
     var columns: Int = 30
@@ -45,7 +45,7 @@ struct YearDotsView: View {
                                   y: CGFloat(i / columns) * cell + (cell - dot) / 2,
                                   width: dot, height: dot)
                 let path = Path(ellipseIn: rect)
-                context.fill(path, with: .color(i < progress.passed ? CountdownPalette.accent : CountdownPalette.track))
+                context.fill(path, with: .color(i < progress.passed ? .black : CountdownPalette.accent))
                 if i == progress.passed {
                     context.stroke(path, with: .color(.white), lineWidth: max(1, cell * 0.14))
                 }

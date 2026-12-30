@@ -1,7 +1,7 @@
 import SwiftData
 import SwiftUI
 
-/// 「習慣」ページ（もとの「今日」タブ、案Bから）。上の週の帯で日を選び、時刻順のタイムラインで完了を付ける。
+/// 「習慣」ページ（もとの「今日」タブ、案Bから）。上の週の帯か一覧の左右のスワイプで日を選び、時刻順のタイムラインで完了を付ける。
 struct TodayView: View {
     @Environment(\.modelContext) private var context
     @Query(filter: #Predicate<Habit> { !$0.isArchived },
@@ -12,6 +12,8 @@ struct TodayView: View {
     @State private var selected = Calendar.current.startOfDay(for: .now)
     @State private var showingNew = false
     @State private var editing: Habit?
+    @State private var slide = DaySlide()
+    @State private var isSwiping = false
 
     var body: some View {
         let done = logs.doneDayKeys()
@@ -33,9 +35,14 @@ struct TodayView: View {
                     Section {
                         ForEach(todays) { habit in
                             TimelineRow(habit: habit, done: done[habit.id]?.contains(dayKey) ?? false) {
+                                // スワイプした指の下の習慣が、完了に変わらないようにする
+                                guard !isSwiping else { return }
                                 HabitStore(context: context).toggle(habit, on: dayKey)
                             }
-                            .swipeActions { Button("編集") { editing = habit } }
+                            // 左右のスワイプは日の移動に使うので、編集は長押しで出す
+                            .contextMenu {
+                                Button("編集", systemImage: "pencil") { editing = habit }
+                            }
                             .listRowSeparator(.hidden)
                         }
                     } header: {
@@ -52,6 +59,8 @@ struct TodayView: View {
                                                description: Text("曜日・開始日・終わりの設定で、この日は対象外です"))
                     }
                 }
+                .modifier(DaySlideEffect(slide: slide))
+                .onHorizontalSwipe(isSwiping: $isSwiping, perform: moveDay)
             }
             .navigationTitle(title)
             .menuToolbar()
@@ -69,9 +78,41 @@ struct TodayView: View {
         }
     }
 
+    /// 左へスワイプすると次の日、右へスワイプすると前の日。今日より先へは進まない。
+    private func moveDay(_ direction: SwipeDirection) {
+        let moved = DayKey.shift(selected, by: direction == .left ? 1 : -1)
+        guard moved != selected else { return }
+        selected = moved
+        slide = DaySlide(count: slide.count + 1, startX: direction == .left ? 80 : -80)
+    }
+
     private var title: String {
         let text = selected.formatted(.dateTime.month().day().weekday())
         return Calendar.current.isDateInToday(selected) ? "\(text) 今日" : text
+    }
+}
+
+/// スワイプで日を移した回数と、次の一覧が滑り込み始める横の位置
+private struct DaySlide: Equatable {
+    var count = 0
+    var startX: CGFloat = 0
+}
+
+/// 日を移したことが分かるように、一覧を横から滑り込ませる
+private struct DaySlideEffect: ViewModifier {
+    let slide: DaySlide
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        let startX: CGFloat = reduceMotion ? 0 : slide.startX
+        content.keyframeAnimator(initialValue: CGFloat.zero, trigger: slide) { list, x in
+            list.offset(x: x)
+        } keyframes: { _ in
+            KeyframeTrack(\.self) {
+                MoveKeyframe(startX)
+                CubicKeyframe(0, duration: 0.25)
+            }
+        }
     }
 }
 
