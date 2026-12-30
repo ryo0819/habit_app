@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 上部の週の帯。日付を選ぶと下のタイムラインがその日になる。
+/// 上部の週の帯。日付を選ぶと下のタイムラインがその日になる。今日より先の日も選べるが、輪は出さない。
 struct WeekStripView: View {
     @Binding var selected: Date
     /// その日の達成度（0〜1）。管理する習慣が無い日は nil で、輪を出さない。
@@ -20,21 +20,14 @@ struct WeekStripView: View {
                         Text(calendar.veryShortWeekdaySymbols[calendar.component(.weekday, from: day) - 1])
                             .font(.caption2)
                         Text("\(calendar.component(.day, from: day))").font(.headline)
-                        let value = day > today ? nil : ratio(day)
-                        Circle()
-                            .trim(from: 0, to: value ?? 0)
-                            .stroke(isSelected ? Color.white : Color.accentColor, lineWidth: 3)
-                            .rotationEffect(.degrees(-90))
-                            .background(Circle().stroke(Color.secondary.opacity(value == nil ? 0 : 0.25),
-                                                        lineWidth: 3))
-                            .frame(width: 14, height: 14)
+                        RatioRing(ratio: day > today ? nil : ratio(day),
+                                  color: isSelected ? .white : .accentColor)
                     }
                     .frame(maxWidth: .infinity, minHeight: 60)
-                    .foregroundStyle(isSelected ? Color.white : Color.primary)
+                    .foregroundStyle(isSelected ? Color.white : day > today ? Color.secondary : Color.primary)
                     .background(isSelected ? Color.accentColor : .clear, in: RoundedRectangle(cornerRadius: 12))
                 }
                 .buttonStyle(.plain)
-                .disabled(day > today)
             }
             Button { shift(7) } label: { Image(systemName: "chevron.right") }
                 .accessibilityLabel("次の週")
@@ -42,7 +35,26 @@ struct WeekStripView: View {
     }
 
     private func shift(_ days: Int) {
-        let moved = calendar.date(byAdding: .day, value: days, to: selected) ?? selected
-        selected = min(moved, calendar.startOfDay(for: .now))
+        selected = DayKey.shift(selected, by: days)
+    }
+}
+
+/// その日の達成度の輪。真上から時計回りに満ちていく。週の帯と月のカレンダーで同じものを使う。
+struct RatioRing: View {
+    /// 0〜1。nil なら輪を出さず、場所だけ空けておく。
+    let ratio: Double?
+    var color: Color = .accentColor
+
+    var body: some View {
+        ZStack {
+            Circle().stroke(Color.secondary.opacity(0.25), lineWidth: 3)
+            Circle()
+                .trim(from: 0, to: min(max(ratio ?? 0, 0), 1))
+                .stroke(color, lineWidth: 3)
+                // Circle の線は右（3時）から始まるので、真上（12時）からになるように回す
+                .rotationEffect(.degrees(-90))
+        }
+        .frame(width: 14, height: 14)
+        .opacity(ratio == nil ? 0 : 1)
     }
 }

@@ -26,7 +26,7 @@ struct CountdownView: View {
                     YearDotsView(progress: year)
                         .padding(.vertical, 6)
                 } header: {
-                    Text(verbatim: "\(year.year)年の\(year.length)日（赤は過ぎた日）")
+                    Text(verbatim: "\(year.year)年の\(year.length)日（赤は残りの日）")
                 }
                 .listRowBackground(CountdownPalette.card)
 

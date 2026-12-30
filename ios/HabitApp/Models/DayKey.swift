@@ -14,6 +14,11 @@ enum DayKey {
         return calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
     }
 
+    /// date から days 日ずらした日
+    static func shift(_ date: Date, by days: Int, calendar: Calendar = .current) -> Date {
+        calendar.date(byAdding: .day, value: days, to: date) ?? date
+    }
+
     static func startOfMonth(_ date: Date, calendar: Calendar = .current) -> Date {
         calendar.date(from: calendar.dateComponents([.year, .month], from: date)) ?? date
     }

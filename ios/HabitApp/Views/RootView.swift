@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 起動するとダッシュボード。左上のボタンでメニューが開き、各ページへ移る。
+/// 起動するとダッシュボード。左上のボタンか、画面の左端からのスワイプでメニューが開き、各ページへ移る。
 struct RootView: View {
     @Environment(AppRouter.self) private var router
 
@@ -21,6 +21,7 @@ struct RootView: View {
                     .zIndex(2)
             }
         }
+        .onLeftEdgeSwipe { router.openMenu() }
     }
 
     @ViewBuilder

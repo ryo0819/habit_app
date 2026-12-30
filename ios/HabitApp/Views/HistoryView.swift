@@ -2,6 +2,7 @@ import SwiftData
 import SwiftUI
 
 /// 「記録」ページ（案Aから）。月のカレンダーで過去を見返し、日付を選ぶとその日の習慣を付け直せる。
+/// 今日より先の日は予定を見るだけで、完了は付けられない。
 struct HistoryView: View {
     @Query(filter: #Predicate<Habit> { !$0.isArchived },
            sort: [SortDescriptor(\Habit.reminderHour), SortDescriptor(\Habit.reminderMinute)])
@@ -18,6 +19,7 @@ struct HistoryView: View {
         // 開始日より前・終わった後の習慣は、その日の記録に出さない
         let dayHabits = habits.filter { $0.isScheduled(on: selected) }
         let today = Calendar.current.startOfDay(for: .now)
+        let isFuture = selected > today
         NavigationStack {
             List {
                 Section {
@@ -30,11 +32,13 @@ struct HistoryView: View {
                     }
                 }
                 Section {
-                    ForEach(dayHabits) { HabitRow(habit: $0, dayKey: dayKey) }
+                    ForEach(dayHabits) { HabitRow(habit: $0, dayKey: dayKey, isFuture: isFuture) }
                 } header: {
                     let title = selected.formatted(.dateTime.month().day().weekday())
                     if dayHabits.isEmpty {
                         Text("\(title) は管理する習慣がありません")
+                    } else if isFuture {
+                        Text("\(title) の予定（\(dayHabits.count)件）")
                     } else {
                         Text("\(title) の記録（\(dayHabits.filter { done[$0.id]?.contains(dayKey) ?? false }.count) / \(dayHabits.count)）")
                     }
@@ -125,10 +129,12 @@ struct ProgressRow: View {
 }
 
 /// 1行。タップで完了・取り消し。過去の日付を渡せば、その日を付け直せる。
+/// 今日より先の日（isFuture）は予定として見せるだけで、押せない。
 struct HabitRow: View {
     @Environment(\.modelContext) private var context
     let habit: Habit
     let dayKey: String
+    let isFuture: Bool
 
     var body: some View {
         let done = habit.isDone(on: dayKey)
@@ -136,9 +142,11 @@ struct HabitRow: View {
             HabitStore(context: context).toggle(habit, on: dayKey)
         } label: {
             HStack(spacing: 12) {
-                Image(systemName: done ? "checkmark.circle.fill" : "circle")
-                    .font(.title2)
-                    .foregroundStyle(done ? Color.accentColor : Color.secondary)
+                if !isFuture {
+                    Image(systemName: done ? "checkmark.circle.fill" : "circle")
+                        .font(.title2)
+                        .foregroundStyle(done ? Color.accentColor : Color.secondary)
+                }
                 Text(habit.name)
                     .strikethrough(done)
                     .foregroundStyle(done ? .secondary : .primary)
@@ -148,6 +156,7 @@ struct HabitRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .disabled(isFuture)
         .accessibilityAddTraits(done ? .isSelected : [])
     }
 }
