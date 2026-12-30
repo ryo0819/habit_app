@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// 月のカレンダー（案Aから）。丸の輪がその日の達成度で、真上から時計回りに満ちる。未来の日は選べない。
-/// 管理する習慣が無い日（開始日より前など）は輪を出さない。
+/// 月のカレンダー（案Aから）。丸の輪がその日の達成度で、真上から時計回りに満ちる。
+/// 管理する習慣が無い日（開始日より前など）と、今日より先の日は輪を出さない。
 struct MonthGrid: View {
     @Binding var month: Date
     @Binding var selected: Date
@@ -24,7 +24,6 @@ struct MonthGrid: View {
                 Spacer()
                 Button { shift(1) } label: { Image(systemName: "chevron.right") }
                     .accessibilityLabel("次の月")
-                    .disabled(DayKey.startOfMonth(today) <= month)
             }
             .buttonStyle(.borderless)
             LazyVGrid(columns: columns, spacing: 4) {
@@ -38,7 +37,7 @@ struct MonthGrid: View {
                     Button { selected = day } label: {
                         VStack(spacing: 3) {
                             Text("\(calendar.component(.day, from: day))")
-                                .foregroundStyle(value == nil && day <= today ? .secondary : .primary)
+                                .foregroundStyle(value == nil ? .secondary : .primary)
                             RatioRing(ratio: value)
                         }
                         .frame(maxWidth: .infinity, minHeight: 44)
@@ -46,7 +45,6 @@ struct MonthGrid: View {
                                     in: RoundedRectangle(cornerRadius: 10))
                     }
                     .buttonStyle(.plain)
-                    .disabled(day > today)
                 }
             }
         }
