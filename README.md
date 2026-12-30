@@ -57,7 +57,8 @@ xcodegen generate
 open HabitApp.xcodeproj
 ```
 
-`project.yml` の `APP_BUNDLE_ID` を自分のものに変えます（ウィジェットはその後ろに `.CountdownWidget` が付きます）。
+バンドルIDは `project.yml` の `APP_BUNDLE_ID`（いまは `com.ryo0819.habitapp`）で決まり、ウィジェットはその後ろに `.CountdownWidget` が付きます。
+変えるときは `project.yml` だけを変えて `xcodegen generate` をやり直します。Xcode の画面でバンドルIDを書き換えると、ウィジェットとアプリが同じIDになってインストールできなくなることがあります。
 Xcode の Signing & Capabilities で、`HabitApp` と `CountdownWidget` の両方のターゲットでチームを選びます。
 
 ### 手で作る場合
