@@ -2,6 +2,7 @@ import SwiftData
 import SwiftUI
 
 /// 「習慣」ページ（もとの「今日」タブ、案Bから）。上の週の帯か一覧の左右のスワイプで日を選び、時刻順のタイムラインで完了を付ける。
+/// 今日より先の日は予定を見るだけで、完了は付けられない。
 struct TodayView: View {
     @Environment(\.modelContext) private var context
     @Query(filter: #Predicate<Habit> { !$0.isArchived },
@@ -20,6 +21,7 @@ struct TodayView: View {
         let dayKey = DayKey.make(selected)
         // 開始日より前・終わった後の習慣は出さない
         let todays = habits.filter { $0.isScheduled(on: selected) }
+        let isFuture = selected > Calendar.current.startOfDay(for: .now)
         NavigationStack {
             VStack(spacing: 0) {
                 WeekStripView(selected: $selected) { day in
@@ -34,7 +36,8 @@ struct TodayView: View {
                 List {
                     Section {
                         ForEach(todays) { habit in
-                            TimelineRow(habit: habit, done: done[habit.id]?.contains(dayKey) ?? false) {
+                            TimelineRow(habit: habit, done: done[habit.id]?.contains(dayKey) ?? false,
+                                        isFuture: isFuture) {
                                 // スワイプした指の下の習慣が、完了に変わらないようにする
                                 guard !isSwiping else { return }
                                 HabitStore(context: context).toggle(habit, on: dayKey)
@@ -46,7 +49,11 @@ struct TodayView: View {
                             .listRowSeparator(.hidden)
                         }
                     } header: {
-                        Text("\(todays.filter { done[$0.id]?.contains(dayKey) ?? false }.count) / \(todays.count) 完了")
+                        if isFuture {
+                            Text("予定 \(todays.count)件")
+                        } else {
+                            Text("\(todays.filter { done[$0.id]?.contains(dayKey) ?? false }.count) / \(todays.count) 完了")
+                        }
                     }
                 }
                 .listStyle(.plain)
@@ -78,11 +85,9 @@ struct TodayView: View {
         }
     }
 
-    /// 左へスワイプすると次の日、右へスワイプすると前の日。今日より先へは進まない。
+    /// 左へスワイプすると次の日、右へスワイプすると前の日
     private func moveDay(_ direction: SwipeDirection) {
-        let moved = DayKey.shift(selected, by: direction == .left ? 1 : -1)
-        guard moved != selected else { return }
-        selected = moved
+        selected = DayKey.shift(selected, by: direction == .left ? 1 : -1)
         slide = DaySlide(count: slide.count + 1, startX: direction == .left ? 80 : -80)
     }
 
@@ -119,6 +124,8 @@ private struct DaySlideEffect: ViewModifier {
 struct TimelineRow: View {
     let habit: Habit
     let done: Bool
+    /// 今日より先の日。予定として見せるだけで、押せない。
+    let isFuture: Bool
     let toggle: () -> Void
 
     var body: some View {
@@ -137,18 +144,21 @@ struct TimelineRow: View {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(habit.name).font(.headline)
-                        Text(done ? "完了" : "未完了").font(.caption).foregroundStyle(.secondary)
+                        Text(isFuture ? "予定" : done ? "完了" : "未完了").font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Image(systemName: done ? "checkmark.square.fill" : "square")
-                        .font(.title2)
-                        .foregroundStyle(done ? Color.accentColor : Color.secondary)
+                    if !isFuture {
+                        Image(systemName: done ? "checkmark.square.fill" : "square")
+                            .font(.title2)
+                            .foregroundStyle(done ? Color.accentColor : Color.secondary)
+                    }
                 }
                 .padding(12)
                 .frame(minHeight: 64)
                 .background(.background.secondary, in: RoundedRectangle(cornerRadius: 14))
             }
             .buttonStyle(.plain)
+            .disabled(isFuture)
             .accessibilityAddTraits(done ? .isSelected : [])
         }
     }

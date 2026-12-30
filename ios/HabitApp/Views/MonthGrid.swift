@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 月のカレンダー（案Aから）。丸の輪がその日の達成度。未来の日は選べない。
+/// 月のカレンダー（案Aから）。丸の輪がその日の達成度で、真上から時計回りに満ちる。未来の日は選べない。
 /// 管理する習慣が無い日（開始日より前など）は輪を出さない。
 struct MonthGrid: View {
     @Binding var month: Date
@@ -39,12 +39,7 @@ struct MonthGrid: View {
                         VStack(spacing: 3) {
                             Text("\(calendar.component(.day, from: day))")
                                 .foregroundStyle(value == nil && day <= today ? .secondary : .primary)
-                            Circle()
-                                .trim(from: 0, to: value ?? 0)
-                                .stroke(Color.accentColor, lineWidth: 4)
-                                .background(Circle().stroke(Color.secondary.opacity(0.25), lineWidth: 4))
-                                .frame(width: 8, height: 8)
-                                .opacity(value == nil ? 0 : 1)
+                            RatioRing(ratio: value)
                         }
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .background(isSelected ? Color.accentColor.opacity(0.2) : .clear,

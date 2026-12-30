@@ -27,15 +27,14 @@ final class DayKeyTests: XCTestCase {
         XCTAssertEqual(week.last, "2027-01-02")
     }
 
-    func testShiftStopsAtToday() {
-        let today = DayKey.date(from: "2027-01-01", calendar: tokyo)!.addingTimeInterval(9 * 3600)   // 9:00
+    func testShiftCrossesMonthAndYear() {
         func shifted(_ key: String, by days: Int) -> String {
             let day = DayKey.date(from: key, calendar: tokyo)!
-            return DayKey.make(DayKey.shift(day, by: days, upTo: today, calendar: tokyo), calendar: tokyo)
+            return DayKey.make(DayKey.shift(day, by: days, calendar: tokyo), calendar: tokyo)
         }
         XCTAssertEqual(shifted("2027-01-01", by: -1), "2026-12-31")
         XCTAssertEqual(shifted("2026-12-31", by: 1), "2027-01-01")
-        XCTAssertEqual(shifted("2027-01-01", by: 1), "2027-01-01")
-        XCTAssertEqual(shifted("2026-12-28", by: 7), "2027-01-01")
+        XCTAssertEqual(shifted("2026-12-28", by: 7), "2027-01-04")
+        XCTAssertEqual(shifted("2027-03-01", by: -7), "2027-02-22")
     }
 }
