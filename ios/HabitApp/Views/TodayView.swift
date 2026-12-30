@@ -1,7 +1,7 @@
 import SwiftData
 import SwiftUI
 
-/// 「今日」タブ（案Bから）。上の週の帯で日を選び、時刻順のタイムラインで完了を付ける。
+/// 「習慣」ページ（もとの「今日」タブ、案Bから）。上の週の帯で日を選び、時刻順のタイムラインで完了を付ける。
 struct TodayView: View {
     @Environment(\.modelContext) private var context
     @Query(filter: #Predicate<Habit> { !$0.isArchived },
@@ -14,28 +14,32 @@ struct TodayView: View {
     @State private var editing: Habit?
 
     var body: some View {
-        let counts = Dictionary(grouping: logs, by: \.dayKey).mapValues(\.count)
+        let done = logs.doneDayKeys()
         let dayKey = DayKey.make(selected)
+        // 開始日より前・終わった後の習慣は出さない
         let todays = habits.filter { $0.isScheduled(on: selected) }
         NavigationStack {
             VStack(spacing: 0) {
                 WeekStripView(selected: $selected) { day in
-                    let total = habits.filter { $0.isScheduled(on: day) }.count
-                    return total == 0 ? 0 : min(1, Double(counts[DayKey.make(day)] ?? 0) / Double(total))
+                    let scheduled = habits.filter { $0.isScheduled(on: day) }
+                    guard !scheduled.isEmpty else { return nil }
+                    let key = DayKey.make(day)
+                    let count = scheduled.filter { done[$0.id]?.contains(key) ?? false }.count
+                    return Double(count) / Double(scheduled.count)
                 }
                 .padding(.horizontal, 8)
                 .padding(.bottom, 8)
                 List {
                     Section {
                         ForEach(todays) { habit in
-                            TimelineRow(habit: habit, done: habit.isDone(on: dayKey)) {
+                            TimelineRow(habit: habit, done: done[habit.id]?.contains(dayKey) ?? false) {
                                 HabitStore(context: context).toggle(habit, on: dayKey)
                             }
                             .swipeActions { Button("編集") { editing = habit } }
                             .listRowSeparator(.hidden)
                         }
                     } header: {
-                        Text("\(todays.filter { $0.isDone(on: dayKey) }.count) / \(todays.count) 完了")
+                        Text("\(todays.filter { done[$0.id]?.contains(dayKey) ?? false }.count) / \(todays.count) 完了")
                     }
                 }
                 .listStyle(.plain)
@@ -43,10 +47,14 @@ struct TodayView: View {
                     if habits.isEmpty {
                         ContentUnavailableView("習慣がありません", systemImage: "checklist",
                                                description: Text("右上の＋から追加してください"))
+                    } else if todays.isEmpty {
+                        ContentUnavailableView("この日の習慣はありません", systemImage: "calendar",
+                                               description: Text("曜日・開始日・終わりの設定で、この日は対象外です"))
                     }
                 }
             }
             .navigationTitle(title)
+            .menuToolbar()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 Button { showingNew = true } label: { Image(systemName: "plus") }

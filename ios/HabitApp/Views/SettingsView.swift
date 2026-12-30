@@ -2,7 +2,7 @@ import SwiftData
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// 「設定」タブ。記録の書き出しと読み込み。
+/// 「設定」ページ。記録の書き出しと読み込み。
 struct SettingsView: View {
     @Environment(\.modelContext) private var context
     @Query private var habits: [Habit]
@@ -35,6 +35,7 @@ struct SettingsView: View {
                 }
             }
             .navigationTitle("設定")
+            .menuToolbar()
             .fileExporter(isPresented: $showingExporter, document: exportDocument, contentType: .json,
                           defaultFilename: "habit-backup-\(DayKey.make(.now))") { result in
                 switch result {
