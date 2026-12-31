@@ -30,6 +30,7 @@ struct RootView: View {
         case .dashboard: DashboardView()
         case .habits: TodayView()
         case .history: HistoryView()
+        case .meal: MealView()
         case .countdown: CountdownView()
         case .settings: SettingsView()
         }

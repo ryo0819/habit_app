@@ -3,7 +3,7 @@ import SwiftUI
 
 /// 左上のメニューから行けるページ
 enum AppPage: String, CaseIterable, Identifiable {
-    case dashboard, habits, history, countdown, settings
+    case dashboard, habits, history, meal, countdown, settings
 
     var id: String { rawValue }
 
@@ -12,6 +12,7 @@ enum AppPage: String, CaseIterable, Identifiable {
         case .dashboard: "ダッシュボード"
         case .habits: "習慣"
         case .history: "記録"
+        case .meal: "食事"
         case .countdown: "残り日数"
         case .settings: "設定"
         }
@@ -22,6 +23,7 @@ enum AppPage: String, CaseIterable, Identifiable {
         case .dashboard: "square.grid.2x2"
         case .habits: "checklist"
         case .history: "calendar"
+        case .meal: "fork.knife"
         case .countdown: "hourglass"
         case .settings: "gearshape"
         }
