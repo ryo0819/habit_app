@@ -72,25 +72,30 @@ final class MealTests: XCTestCase {
     func testFoodTable() {
         // Web 版のテストにも同じ数を書いてある。片方だけ表を直すと、どちらかが落ちる
         let totals = MealFoods.all.map(\.macros).total()
-        XCTAssertEqual(MealFoods.all.count, 485)
+        XCTAssertEqual(MealFoods.all.count, 1485)
         XCTAssertEqual([totals.protein, totals.fat, totals.carb, totals.kcal].map { $0.rounded() },
-                       [7367, 4484, 18085, 143107])
+                       [23255, 15298, 52217, 441071])
         XCTAssertEqual(Set(MealFoods.all.map(\.name)).count, MealFoods.all.count)
         XCTAssertTrue(MealFoods.all.allSatisfy { $0.macros.kcal > 0 })
-        XCTAssertEqual(MealFoods.all.first { $0.name == "ビール" }?.macros.kcal, 137)
-        XCTAssertEqual(MealFoods.all.first { $0.name == "鶏むねの照り焼き定食" }?.macros.kcal, 532)
-        XCTAssertEqual(MealFoods.all.first { $0.name == "鶏ささみ" }?.badge, "高たんぱく・低脂質")
+        XCTAssertEqual(MealFoods.byName["ビール"]?.macros.kcal, 137)
+        XCTAssertEqual(MealFoods.byName["鶏むねの照り焼き定食"]?.macros.kcal, 532)
+        XCTAssertEqual(MealFoods.byName["鶏ささみ"]?.badge, "高たんぱく・低脂質")
         // 避ける食材の名前は、すべて選べるものに入っている
         let known = Set(MealFoods.avoidable.map(\.name))
         XCTAssertTrue(MealFoods.all.flatMap(\.contains).allSatisfy(known.contains))
     }
 
     func testFoodSearch() {
-        XCTAssertTrue(MealFoods.matches("鮭おにぎり", query: "さけ"))
-        XCTAssertTrue(MealFoods.matches("から揚げ", query: "カラ揚げ"))
-        XCTAssertTrue(MealFoods.matches("白ごはん（少なめ）", query: "ご飯 少なめ"))
-        XCTAssertTrue(MealFoods.matches("鶏のから揚げ定食（自炊）", query: "唐揚げ"))
-        XCTAssertFalse(MealFoods.matches("牛丼（並）", query: "さけ"))
+        func matches(_ name: String, _ query: String) -> Bool { MealFoods.matcher(for: query)(name) }
+        XCTAssertTrue(matches("鮭おにぎり", "さけ"))
+        XCTAssertTrue(matches("から揚げ", "カラ揚げ"))
+        XCTAssertTrue(matches("白ごはん（少なめ）", "ご飯 少なめ"))
+        XCTAssertTrue(matches("鶏のから揚げ定食（自炊）", "唐揚げ"))
+        XCTAssertTrue(matches("牛丼（並）", ""))
+        XCTAssertFalse(matches("牛丼（並）", "さけ"))
+        XCTAssertTrue(matches("まぐろのにぎり", "寿司"))
+        XCTAssertFalse(matches("鮭おにぎり", "寿司"))
+        XCTAssertFalse(matches("たい焼き", "鯛"))
     }
 
     func testSuggestionsRespectRoomAndAvoid() throws {
@@ -120,7 +125,7 @@ final class MealTests: XCTestCase {
     func testSuggestionsVary() {
         let room = MealRoom(eaten: [], target: target, hour: 7)
         let list = MealSuggest.list(for: room, avoiding: [], seed: "2026-12-31")
-        XCTAssertEqual(list.prefix(4).map(\.key), ["赤身ステーキ定食", "豚ヒレ肉", "グリルチキン定食", "鶏むね肉（皮つき）"])
+        XCTAssertEqual(list.prefix(4).map(\.key), ["スタミナ丼（豚もも・にんにく）", "鶏むね肉の南蛮漬け", "ビビンバ（自炊）", "豚ヒレ肉"])
         XCTAssertEqual(list.map(\.key), MealSuggest.list(for: room, avoiding: [], seed: "2026-12-31").map(\.key))
         XCTAssertNotEqual(list.map(\.key), MealSuggest.list(for: room, avoiding: [], seed: "2027-01-01").map(\.key))
 

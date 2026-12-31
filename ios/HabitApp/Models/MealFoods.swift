@@ -13,7 +13,7 @@ enum MealFoodCategory: String, CaseIterable, Identifiable, Sendable {
         case .out: "外食・コンビニ"
         case .staple: "主食"
         case .vegetable: "野菜・果物"
-        case .fat: "脂質"
+        case .fat: "脂質・調味料"
         case .snack: "間食・酒"
         }
     }
@@ -66,6 +66,9 @@ struct MealFood: Equatable, Identifiable, Sendable {
 enum MealFoods {
     static let all: [MealFood] = MealFoodTable.groups.flatMap { $0 }
 
+    /// 名前から食品を引く表
+    static let byName: [String: MealFood] = Dictionary(all.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
+
     /// 避ける食材として選べるもの。name は保存に使うので変えない
     struct Avoidable: Identifiable, Sendable {
         let name: String
@@ -104,30 +107,38 @@ enum MealFoods {
 
     /// 言い換え。左の言葉を含む食品は、右の言葉でも見つかる
     private static let aliases: [(word: String, others: String)] = [
-        ("ごはん", "白米 ご飯 米 ライス"), ("鮭", "さけ しゃけ サーモン"), ("卵", "たまご 玉子"),
-        ("鶏", "とり チキン"), ("豚", "ぶた ポーク"), ("牛", "ぎゅう ビーフ"), ("まぐろ", "鮪"),
-        ("さば", "鯖"), ("豆腐", "とうふ"), ("納豆", "なっとう"), ("枝豆", "えだまめ"),
-        ("えび", "海老 エビ"), ("ぶり", "鰤"),
-        ("あじ", "鯵"), ("いわし", "鰯"),
-        ("うどん", "饂飩"), ("そば", "蕎麦"),
-        ("しょうが", "生姜"), ("みそ", "味噌"),
-        ("なす", "茄子"), ("かぼちゃ", "南瓜"),
-        ("さつまいも", "さつま芋"), ("じゃがいも", "じゃが芋 馬鈴薯"),
-        ("から揚げ", "唐揚げ 唐揚 からあげ"), ("ギョーザ", "餃子"),
-        ("餃子", "ぎょうざ"), ("牛乳", "ミルク"),
-        ("青椒肉絲", "チンジャオロース"), ("回鍋肉", "ホイコーロー"),
-        ("棒棒鶏", "バンバンジー"), ("八宝菜", "はっぽうさい"),
-        ("酢豚", "すぶた"), ("雑炊", "ぞうすい"),
-        ("弁当", "べんとう"),
+        ("ごはん", "白米 ご飯 米 ライス"), ("鮭", "さけ しゃけ サーモン"), ("卵", "たまご 玉子"), ("鶏", "とり チキン"), ("豚", "ぶた ポーク"),
+        ("牛", "ぎゅう ビーフ"), ("まぐろ", "鮪"), ("さば", "鯖"), ("豆腐", "とうふ"), ("納豆", "なっとう"), ("枝豆", "えだまめ"),
+        ("えび", "海老 エビ"), ("ぶり", "鰤"), ("あじ", "鯵"), ("いわし", "鰯"), ("うどん", "饂飩"), ("そば", "蕎麦"),
+        ("しょうが", "生姜"), ("みそ", "味噌"), ("なす", "茄子"), ("かぼちゃ", "南瓜"), ("さつまいも", "さつま芋"),
+        ("じゃがいも", "じゃが芋 馬鈴薯"), ("から揚げ", "唐揚げ 唐揚 からあげ"), ("ギョーザ", "餃子"), ("餃子", "ぎょうざ"), ("牛乳", "ミルク"),
+        ("青椒肉絲", "チンジャオロース"), ("回鍋肉", "ホイコーロー"), ("棒棒鶏", "バンバンジー"), ("八宝菜", "はっぽうさい"), ("酢豚", "すぶた"),
+        ("雑炊", "ぞうすい"), ("弁当", "べんとう"), ("かつお", "鰹"), ("さんま", "秋刀魚"), ("うなぎ", "鰻"), ("かに", "蟹"),
+        ("かき（貝）", "牡蠣"), ("鯛", "たい"), ("たい（", "鯛"), ("たいの", "鯛"), ("いか", "烏賊"), ("たこ", "蛸"),
+        ("大根", "だいこん"), ("にんじん", "人参"), ("玉ねぎ", "たまねぎ 玉葱"), ("ねぎ", "葱"), ("白菜", "はくさい"), ("里いも", "里芋"),
+        ("れんこん", "蓮根"), ("ごぼう", "牛蒡"), ("長いも", "山芋 やまいも"), ("きのこ", "茸"), ("豆乳", "とうにゅう"), ("厚揚げ", "あつあげ"),
+        ("焼き鳥", "やきとり"), ("焼肉", "焼き肉 やきにく"), ("寿司", "すし 鮨"), ("のにぎり", "寿司 すし"), ("軍艦", "寿司 すし"),
+        ("丼", "どんぶり"), ("鍋", "なべ"), ("定食", "ていしょく"), ("春巻き", "はるまき"), ("焼売", "シュウマイ"), ("油淋鶏", "ユーリンチー"),
+        ("小籠包", "ショーロンポー"), ("天津飯", "てんしんはん"), ("麻婆", "マーボー"), ("参鶏湯", "サムゲタン"), ("酸辣湯麺", "サンラータンメン"),
+        ("照り焼き", "てりやき"), ("塩焼き", "しおやき"), ("煮付け", "につけ"), ("たらの", "鱈"), ("たらと", "鱈"),
     ]
 
-    /// 名前が検索語に当てはまるか。空白で区切った言葉はすべて含むこと
-    static func matches(_ name: String, query: String) -> Bool {
-        let terms = normalize(query).split(whereSeparator: \.isWhitespace)
-        guard !terms.isEmpty else { return true }
+    /// 食品ごとの、検索に使う文字列。1 文字打つたびに全件を作り直さないよう、先に作っておく
+    private static let searchTexts: [String: String] = byName.mapValues { makeSearchText($0.name) }
+
+    private static func makeSearchText(_ name: String) -> String {
         let extra = aliases.filter { name.contains($0.word) }.map { $0.others }
-        let haystack = normalize(([name] + extra).joined(separator: " "))
-        return terms.allSatisfy { haystack.contains($0) }
+        return normalize(([name] + extra).joined(separator: " "))
+    }
+
+    /// 検索語から、名前が当てはまるかを調べる関数を作る。空白で区切った言葉はすべて含むこと
+    static func matcher(for query: String) -> (String) -> Bool {
+        let terms = normalize(query).split(whereSeparator: \.isWhitespace).map(String.init)
+        return { name in
+            guard !terms.isEmpty else { return true }
+            let text = searchTexts[name] ?? makeSearchText(name)
+            return terms.allSatisfy { text.contains($0) }
+        }
     }
 
     /// ひらがなとカタカナ、大文字と小文字、全角と半角を区別しない形にする

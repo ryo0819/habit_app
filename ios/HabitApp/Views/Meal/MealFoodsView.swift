@@ -89,10 +89,11 @@ struct MealFoodsView: View {
 
     private var sortedFoods: [MealFood] {
         let avoid = data.profile?.avoid ?? []
+        let matches = MealFoods.matcher(for: query)
         let foods = MealFoods.all.filter {
             (category == nil || $0.category == category)
                 && $0.isAllowed(avoiding: avoid)
-                && MealFoods.matches($0.name, query: query)
+                && matches($0.name)
         }
         switch order {
         case .fit:

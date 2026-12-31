@@ -188,29 +188,42 @@ private struct MealSuggestionsCard: View {
     let dayKey: String
     let add: (MealSuggestion) -> Void
 
+    /// 案を決める条件。候補が多く計算に少しかかるので、これが変わったときだけ作り直す
+    private struct Conditions: Equatable {
+        let room: MealRoom
+        let avoid: [String]
+        let dayKey: String
+    }
+
+    /// まだ作っていなければ nil
+    @State private var suggestions: [MealSuggestion]?
     @State private var page = 0
     private let perPage = 3
 
     var body: some View {
-        let list = MealSuggest.list(for: room, avoiding: avoid, seed: dayKey)
         VStack(alignment: .leading, spacing: 10) {
-            Text(list.isEmpty ? emptyText : leadText)
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            if !list.isEmpty {
-                let pages = (list.count + perPage - 1) / perPage
-                let start = (page % pages) * perPage
-                ForEach(list[start..<min(start + perPage, list.count)]) { suggestion in
-                    Divider()
-                    row(suggestion)
-                }
-                if pages > 1 {
-                    Button("ほかの案を見る") { page += 1 }.frame(minHeight: 44)
+            if let suggestions {
+                Text(suggestions.isEmpty ? emptyText : leadText)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if !suggestions.isEmpty {
+                    let pages = (suggestions.count + perPage - 1) / perPage
+                    let start = (page % pages) * perPage
+                    ForEach(suggestions[start..<min(start + perPage, suggestions.count)]) { suggestion in
+                        Divider()
+                        row(suggestion)
+                    }
+                    if pages > 1 {
+                        Button("ほかの案を見る") { page += 1 }.frame(minHeight: 44)
+                    }
                 }
             }
         }
         .mealCard()
+        .onChange(of: Conditions(room: room, avoid: avoid, dayKey: dayKey), initial: true) { _, new in
+            suggestions = MealSuggest.list(for: new.room, avoiding: new.avoid, seed: new.dayKey)
+        }
     }
 
     private func row(_ suggestion: MealSuggestion) -> some View {

@@ -88,7 +88,7 @@ enum MealSuggest {
     /// 料理と、素材の組み合わせを、それぞれ何件まで出すか
     private static let maxPerKind = 9
     /// 日ごとに顔ぶれを変えるために足すずれの大きさ
-    private static let dailyShuffle = 0.2
+    private static let dailyShuffle = 0.4
     /// 同じ主食や副菜ばかりにならないように、使うたびに足すずれ
     private static let repeatPenalty = 0.08
     /// 鶏肉ばかり、牛肉ばかりにならないように、同じ種類を選ぶたびに足すずれ
@@ -205,10 +205,9 @@ enum MealSuggest {
             for quantity in quantities {
                 let mainMacros = main.macros * quantity
                 for side in sides {
-                    let macros = mainMacros + side.macros
-                    guard macros.kcal <= limit else { continue }
+                    guard mainMacros.kcal + side.macros.kcal <= limit else { continue }
                     let repeats = (used[side.base.name] ?? 0) + (used[side.greens.name] ?? 0)
-                    let score = mismatch(macros, share: room.share, target: room.target)
+                    let score = mismatch(mainMacros + side.macros, share: room.share, target: room.target)
                         + Double(repeats) * repeatPenalty
                     if let current = best, score >= current.score { continue }
                     best = (quantity, side, score)

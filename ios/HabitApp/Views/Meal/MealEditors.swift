@@ -122,10 +122,11 @@ struct MealAddSheet: View {
     /// よく食べるもの（回数の多い順）のあとに、食品の表
     private var foundFoods: [MealFood] {
         let isSearching = !query.trimmingCharacters(in: .whitespaces).isEmpty
-        let often = frequentFoods.filter { MealFoods.matches($0.name, query: query) }
+        let matches = MealFoods.matcher(for: query)
+        let often = frequentFoods.filter { matches($0.name) }
             .prefix(isSearching ? Int.max : frequentCount)
         let names = Set(often.map(\.name))
-        let others = MealFoods.all.filter { !names.contains($0.name) && MealFoods.matches($0.name, query: query) }
+        let others = MealFoods.all.filter { !names.contains($0.name) && matches($0.name) }
         return Array(often) + others
     }
 
@@ -133,7 +134,7 @@ struct MealAddSheet: View {
     private var frequentFoods: [MealFood] {
         var counts: [String: (food: MealFood, count: Int)] = [:]
         for entry in entries {
-            let known = MealFoods.all.first { $0.name == entry.name }
+            let known = MealFoods.byName[entry.name]
             let food = MealFood(name: entry.name, serving: entry.serving, macros: entry.unit,
                                 category: known?.category ?? .snack, contains: known?.contains ?? [],
                                 roles: known?.roles ?? [])
