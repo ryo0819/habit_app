@@ -85,7 +85,14 @@ enum MealSuggest {
     private static let minimumKcal: Double = 80
     /// 1 食ぶんがこれより少なければ、料理ではなく単品をすすめる
     static let lightKcal: Double = 330
-    private static let maxCount = 12
+    /// 料理と、素材の組み合わせを、それぞれ何件まで出すか
+    private static let maxPerKind = 9
+    /// 日ごとに顔ぶれを変えるために足すずれの大きさ
+    private static let dailyShuffle = 0.2
+    /// 同じ主食や副菜ばかりにならないように、使うたびに足すずれ
+    private static let repeatPenalty = 0.08
+    /// 鶏肉ばかり、牛肉ばかりにならないように、同じ種類を選ぶたびに足すずれ
+    private static let familyPenalty = 0.12
 
     /// 割り当てからのずれ。小さいほど合っている。たんぱく質は不足を、脂質とカロリーは超過を重く見る
     static func mismatch(_ item: MealMacros, share: MealMacros, target: MealMacros) -> Double {
@@ -104,57 +111,124 @@ enum MealSuggest {
         return total + max(0, item.fat * 9 / max(1, item.kcal) - 0.27) * 3
     }
 
-    /// 次に食べるものの候補。残りに合う順で、料理と組み合わせを交互に並べる
-    static func list(for room: MealRoom, avoiding avoid: [String],
+    /// 次に食べるものの候補。残りに合う順で、料理と組み合わせを交互に並べる。
+    /// seed（ふつうは DayKey）が変わると、同じくらい合うものの中で顔ぶれが入れ替わる。
+    static func list(for room: MealRoom, avoiding avoid: [String], seed: String,
                      foods: [MealFood] = MealFoods.all) -> [MealSuggestion] {
         guard room.remaining.kcal >= minimumKcal else { return [] }
         let usable = foods.filter { $0.isAllowed(avoiding: avoid) }
-        let pool: [MealSuggestion]
-        if room.share.kcal < lightKcal {
-            pool = usable
-                .filter { $0.roles.contains(.side) || $0.roles.contains(.main) }
-                .map { MealSuggestion(food: $0) }
-        } else {
-            pool = usable.filter { $0.roles.contains(.dish) }.map { MealSuggestion(food: $0) } + combos(usable)
-        }
-
         let limit = room.remaining.kcal * 1.08
-        let ranked = pool
-            .filter { $0.macros.kcal <= limit }
-            .map { (item: $0, score: mismatch($0.macros, share: room.share, target: room.target)) }
-            .sorted { $0.score < $1.score }
-        var seen = Set<String>()
-        var best: [MealSuggestion] = []
-        for candidate in ranked where seen.insert(candidate.item.key).inserted {
-            best.append(candidate.item)
-            if best.count == maxCount { break }
+
+        if room.share.kcal < lightKcal {
+            let singles = usable.filter { $0.roles.contains(.side) || $0.roles.contains(.main) }
+            return pickSingles(singles, count: maxPerKind * 2, room: room, limit: limit, seed: seed)
         }
 
-        let singles = best.filter { $0.parts.count == 1 }
-        let mixes = best.filter { $0.parts.count > 1 }
+        let dishes = pickSingles(usable.filter { $0.roles.contains(.dish) }, count: maxPerKind,
+                                 room: room, limit: limit, seed: seed)
+        let combos = pickCombos(usable, room: room, limit: limit, seed: seed)
         var result: [MealSuggestion] = []
-        for index in 0..<max(singles.count, mixes.count) {
-            if index < singles.count { result.append(singles[index]) }
-            if index < mixes.count { result.append(mixes[index]) }
+        for index in 0..<max(dishes.count, combos.count) {
+            if index < dishes.count { result.append(dishes[index]) }
+            if index < combos.count { result.append(combos[index]) }
         }
         return result
     }
 
-    /// 主菜の素材 × 主食 × 副菜。生の肉は 100g と 150g の 2 通り
-    private static func combos(_ foods: [MealFood]) -> [MealSuggestion] {
-        let bases = foods.filter { $0.roles.contains(.base) }
-        let greens = foods.filter { $0.roles.contains(.greens) }
-        var result: [MealSuggestion] = []
-        for main in foods where main.roles.contains(.main) {
-            let quantities: [Double] = main.serving == "生100g" ? [1, 1.5] : [1]
-            for quantity in quantities {
-                let part = MealSuggestion.Part(food: main, quantity: quantity)
-                for base in bases {
-                    for green in greens {
-                        result.append(MealSuggestion(main: part, others: [base, green]))
-                    }
+    /// 名前と日から決まる 0〜1 の値。同じ日なら、開き直しても並びが変わらない。
+    /// Hasher は起動のたびに値が変わるので使わない。
+    static func dailyRandom(_ name: String, seed: String) -> Double {
+        var hash: UInt32 = 0
+        for scalar in "\(seed)|\(name)".unicodeScalars { hash = hash &* 31 &+ scalar.value }
+        // 似た名前が似た値にならないように混ぜる
+        hash = (hash ^ (hash >> 15)) &* 0x2C1B_3C6D
+        return Double(hash ^ (hash >> 12)) / 4_294_967_296
+    }
+
+    private struct Candidate {
+        let food: MealFood
+        let score: Double
+        /// 同じ種類かを見る名前（「含む食材」の先頭）
+        var family: String { food.contains.first ?? food.name }
+    }
+
+    /// ずれの小さい順に count 件選ぶ。同じ種類が続くほど後ろに回す
+    private static func pickVaried(_ candidates: [Candidate], count: Int) -> [MealFood] {
+        var left = candidates
+        var used: [String: Int] = [:]
+        var picked: [MealFood] = []
+        while picked.count < count && !left.isEmpty {
+            var bestIndex = 0
+            var bestScore = Double.infinity
+            for (index, candidate) in left.enumerated() {
+                let total = candidate.score + Double(used[candidate.family] ?? 0) * familyPenalty
+                if total < bestScore {
+                    bestIndex = index
+                    bestScore = total
                 }
             }
+            let best = left.remove(at: bestIndex)
+            used[best.family, default: 0] += 1
+            picked.append(best.food)
+        }
+        return picked
+    }
+
+    private static func pickSingles(_ foods: [MealFood], count: Int, room: MealRoom, limit: Double,
+                                    seed: String) -> [MealSuggestion] {
+        let candidates = foods.filter { $0.macros.kcal <= limit }.map { food in
+            Candidate(food: food, score: mismatch(food.macros, share: room.share, target: room.target)
+                + dailyRandom(food.name, seed: seed) * dailyShuffle)
+        }
+        return pickVaried(candidates, count: count).map { MealSuggestion(food: $0) }
+    }
+
+    /// 主食と副菜の組み合わせ
+    private struct SidePair {
+        let base: MealFood
+        let greens: MealFood
+        let macros: MealMacros
+    }
+
+    /// 主菜の素材 × 主食 × 副菜。主菜ごとに、残りにいちばん合う組み合わせを 1 つ選ぶ。
+    /// 生の肉は 100g と 150g の 2 通りを試す。
+    private static func pickCombos(_ foods: [MealFood], room: MealRoom, limit: Double,
+                                   seed: String) -> [MealSuggestion] {
+        let greens = foods.filter { $0.roles.contains(.greens) }
+        let sides = foods.filter { $0.roles.contains(.base) }.flatMap { base in
+            greens.map { SidePair(base: base, greens: $0, macros: base.macros + $0.macros) }
+        }
+
+        func bestFor(_ main: MealFood, used: [String: Int]) -> (quantity: Double, side: SidePair, score: Double)? {
+            var best: (quantity: Double, side: SidePair, score: Double)?
+            let quantities: [Double] = main.serving == "生100g" ? [1, 1.5] : [1]
+            for quantity in quantities {
+                let mainMacros = main.macros * quantity
+                for side in sides {
+                    let macros = mainMacros + side.macros
+                    guard macros.kcal <= limit else { continue }
+                    let repeats = (used[side.base.name] ?? 0) + (used[side.greens.name] ?? 0)
+                    let score = mismatch(macros, share: room.share, target: room.target)
+                        + Double(repeats) * repeatPenalty
+                    if let current = best, score >= current.score { continue }
+                    best = (quantity, side, score)
+                }
+            }
+            return best
+        }
+
+        let candidates = foods.filter { $0.roles.contains(.main) }.compactMap { food -> Candidate? in
+            guard let best = bestFor(food, used: [:]) else { return nil }
+            return Candidate(food: food, score: best.score + dailyRandom(food.name, seed: seed) * dailyShuffle)
+        }
+        var used: [String: Int] = [:]
+        var result: [MealSuggestion] = []
+        for main in pickVaried(candidates, count: maxPerKind) {
+            guard let best = bestFor(main, used: used) else { continue }
+            used[best.side.base.name, default: 0] += 1
+            used[best.side.greens.name, default: 0] += 1
+            result.append(MealSuggestion(main: MealSuggestion.Part(food: main, quantity: best.quantity),
+                                         others: [best.side.base, best.side.greens]))
         }
         return result
     }

@@ -25,7 +25,8 @@ struct MealTodayView: View {
                 MealSection(title: isPast ? "この日に足すなら" : "次に食べるなら") {
                     MealSuggestionsCard(
                         room: MealRoom(eaten: entries.map(\.eaten), target: target, hour: data.hour(on: dayKey)),
-                        avoid: data.profile?.avoid ?? []
+                        avoid: data.profile?.avoid ?? [],
+                        dayKey: dayKey
                     ) { suggestion in
                         add(suggestion.drafts, defaultMeal(entries, kcal: suggestion.macros.kcal))
                     }
@@ -184,13 +185,14 @@ struct MealTodayView: View {
 private struct MealSuggestionsCard: View {
     let room: MealRoom
     let avoid: [String]
+    let dayKey: String
     let add: (MealSuggestion) -> Void
 
     @State private var page = 0
     private let perPage = 3
 
     var body: some View {
-        let list = MealSuggest.list(for: room, avoiding: avoid)
+        let list = MealSuggest.list(for: room, avoiding: avoid, seed: dayKey)
         VStack(alignment: .leading, spacing: 10) {
             Text(list.isEmpty ? emptyText : leadText)
                 .font(.footnote)

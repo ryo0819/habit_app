@@ -62,9 +62,9 @@ struct MealFood: Equatable, Identifiable, Sendable {
     }
 }
 
-/// 食品と料理の表。Web 版（my-dashboard-web の src/meal/foods.ts）と同じ中身にそろえる。直すときは両方を直す。
+/// 食品の一覧と検索、避ける食材、買いものの目安。表の中身は MealFoodTable にある。
 enum MealFoods {
-    static let all: [MealFood] = protein + staple + vegetable + fat + home + out + snack
+    static let all: [MealFood] = MealFoodTable.groups.flatMap { $0 }
 
     /// 避ける食材として選べるもの。name は保存に使うので変えない
     struct Avoidable: Identifiable, Sendable {
@@ -102,125 +102,23 @@ enum MealFoods {
         StockItem(name: "ごはん（150gずつ冷凍）", amount: "7食分", note: "量がぶれなくなる"),
     ]
 
-    // 名前, 量, P, F, C, 分類, 含む食材, 役割, カロリー（省くと P×4＋F×9＋C×4）
-
-    /// たんぱく質
-    private static let protein: [MealFood] = [
-        food("鶏むね肉（皮なし）", "生100g", 23.3, 1.9, 0.1, .protein, "鶏", "main"),
-        food("鶏ささみ", "生100g", 23.9, 0.8, 0.1, .protein, "鶏", "main"),
-        food("鶏もも肉（皮なし）", "生100g", 19, 5, 0, .protein, "鶏", "main"),
-        food("サラダチキン", "1個 110g", 25, 1.5, 1, .protein, "鶏", "main side"),
-        food("豚ヒレ肉", "生100g", 22.2, 3.7, 0.3, .protein, "豚", "main"),
-        food("豚もも肉（脂身なし）", "生100g", 21.5, 6, 0.2, .protein, "豚", "main"),
-        food("牛もも肉（赤身）", "生100g", 21.2, 4.3, 0.4, .protein, "牛", "main"),
-        food("鮭", "1切れ 80g", 17.8, 3.3, 0.1, .protein, "魚", "main"),
-        food("さば", "1切れ 80g", 16.5, 13.4, 0.2, .protein, "魚", "main"),
-        food("まぐろ赤身（刺身）", "80g", 21.1, 1.1, 0.1, .protein, "魚", "main side"),
-        food("ツナ水煮缶", "1缶 70g", 11.2, 0.5, 0.1, .protein, "魚", "main side"),
-        food("さば水煮缶", "半缶 95g", 19.9, 10.2, 0.2, .protein, "魚", "main"),
-        food("えび（むき身）", "100g", 19.6, 0.6, 0.7, .protein, "えび", "main"),
-        food("卵", "1個", 6.1, 5.1, 0.2, .protein, "卵", "side"),
-        food("木綿豆腐", "半丁 150g", 10.5, 7.4, 2.3, .protein, "大豆", "main"),
-        food("納豆", "1パック 45g", 7.4, 4.5, 5.4, .protein, "大豆", "side"),
-        food("ギリシャヨーグルト（無脂肪・無糖）", "1個 110g", 12, 0, 5, .protein, "乳", "side"),
-        food("ホエイプロテイン", "1杯 30g", 22, 1.8, 2.5, .protein, "乳", "side"),
-        food("カッテージチーズ", "50g", 6.7, 2.3, 1, .protein, "乳", "side"),
-        food("枝豆（ゆで）", "さや除く50g", 5.8, 3.1, 4.5, .protein, "大豆", "side"),
-        food("低脂肪牛乳", "200ml", 7.8, 2.1, 11.3, .protein, "乳", "side"),
-    ]
-
-    /// 主食
-    private static let staple: [MealFood] = [
-        food("白ごはん", "茶碗1杯 150g", 3.8, 0.5, 55.7, .staple, "", "base"),
-        food("白ごはん（少なめ）", "100g", 2.5, 0.3, 37.1, .staple, "", "base"),
-        food("玄米ごはん", "茶碗1杯 150g", 4.2, 1.5, 53.4, .staple, "", "base"),
-        food("オートミール", "40g", 5.5, 2.3, 27.6, .staple, "", "base"),
-        food("そば（ゆで）", "1玉 200g", 9.6, 2, 52, .staple, "そば 小麦", "base"),
-        food("うどん（ゆで）", "1玉 200g", 5.2, 0.8, 43.2, .staple, "小麦", "base"),
-        food("食パン", "6枚切り1枚", 5.3, 2.5, 27.8, .staple, "小麦 乳", ""),
-        food("さつまいも（蒸し）", "100g", 1.2, 0.2, 31.9, .staple, "", "base side"),
-        food("じゃがいも（蒸し）", "100g", 1.9, 0.3, 18.1, .staple, "", "base"),
-    ]
-
-    /// 野菜・果物
-    private static let vegetable: [MealFood] = [
-        food("ブロッコリー（ゆで）", "100g", 3.9, 0.4, 5.2, .vegetable, "", "greens"),
-        food("野菜サラダ（ドレッシングなし）", "1皿 120g", 1.5, 0.2, 5.5, .vegetable, "", "greens"),
-        food("きのこのソテー（油なし）", "100g", 2.7, 0.5, 4.8, .vegetable, "", "greens"),
-        food("みそ汁（豆腐・わかめ）", "1杯", 2.5, 1.2, 4, .vegetable, "大豆", "greens"),
-        food("バナナ", "1本", 1.1, 0.2, 22.5, .vegetable, "", "side"),
-        food("りんご", "半分 120g", 0.1, 0.2, 18.6, .vegetable, "", "side"),
-    ]
-
-    /// 脂質
-    private static let fat: [MealFood] = [
-        food("アボカド", "半分 70g", 1.5, 12.3, 5.5, .fat, "", ""),
-        food("素焼きアーモンド", "10粒 10g", 2, 5.4, 2.1, .fat, "ナッツ", "side"),
-        food("オリーブオイル", "小さじ1", 0, 4, 0, .fat, "", ""),
-        food("マヨネーズ", "大さじ1", 0.2, 9.1, 0.4, .fat, "卵 大豆", ""),
-    ]
-
-    /// 自炊の料理
-    private static let home: [MealFood] = [
-        food("鶏むねの照り焼き定食", "ごはん150g・みそ汁", 43, 8, 72, .home, "鶏 大豆 小麦", "dish"),
-        food("むね肉の親子丼", "ごはん150g", 38, 10, 69, .home, "鶏 卵 大豆 小麦", "dish"),
-        food("鮭の塩焼き定食", "ごはん150g・冷奴・みそ汁", 30, 9, 64, .home, "魚 大豆 小麦", "dish"),
-        food("豚ヒレのしょうが焼き定食", "ごはん150g・みそ汁", 35, 10, 72, .home, "豚 大豆 小麦", "dish"),
-        food("豆腐入りむねハンバーグ定食", "ごはん150g・サラダ", 38, 11, 67, .home, "鶏 卵 大豆 小麦", "dish"),
-        food("まぐろ赤身丼", "ごはん180g", 32, 2, 70, .home, "魚 大豆 小麦", "dish"),
-        food("鶏むねの梅しそそば", "そば1玉", 30, 4, 58, .home, "鶏 そば 小麦 大豆 魚", "dish"),
-        food("鮭と卵のオートミール雑炊", "オーツ40g", 31, 11, 31, .home, "魚 卵 大豆 小麦", "dish"),
-        food("麻婆豆腐（赤身ひき肉）＋ごはん", "ごはん150g", 26, 17, 64, .home, "豚 大豆 小麦", "dish"),
-        food("納豆卵かけごはん＋みそ汁", "ごはん150g", 20, 11, 65, .home, "大豆 卵 小麦 魚", "dish"),
-        food("鶏と野菜のスープ＋おにぎり", "むね100g・おにぎり1個", 28, 2, 49, .home, "鶏", "dish"),
-        food("えびとブロッコリーの塩炒め", "おかずのみ", 27, 5, 7, .home, "えび", "dish"),
-        food("牛赤身とトマトの煮込み＋ごはん", "もも100g・ごはん150g", 27, 9, 68, .home, "牛", "dish"),
-    ]
-
-    /// 外食・コンビニ
-    private static let out: [MealFood] = [
-        food("牛丼（並）", "1杯", 20, 23, 92, .out, "牛 大豆 小麦", "dish"),
-        food("鮭おにぎり", "1個", 4.5, 1.2, 38, .out, "魚 大豆 小麦", "side"),
-        food("ざるそば", "1人前", 12, 2, 64, .out, "そば 小麦 大豆 魚", "dish"),
-        food("刺身定食", "ごはん200g・みそ汁", 35, 9, 85, .out, "魚 大豆 小麦", "dish"),
-        food("にぎり寿司", "8貫", 24, 6, 70, .out, "魚 えび 卵 大豆 小麦", "dish"),
-        food("さばの塩焼き定食", "ごはん200g・みそ汁", 29, 21, 85, .out, "魚 大豆 小麦", "dish"),
-        food("カレーライス", "1皿", 16, 22, 108, .out, "豚 牛 小麦 乳 大豆", "dish"),
-        food("しょうゆラーメン", "1杯", 22, 14, 72, .out, "小麦 豚 鶏 大豆 卵", "dish"),
-        food("カツ丼", "1杯", 32, 30, 110, .out, "豚 卵 小麦 大豆", "dish"),
-        food("とんかつ定食", "ごはん200g", 35, 38, 95, .out, "豚 卵 小麦 大豆", "dish"),
-        food("から揚げ", "5個 150g", 28, 25, 14, .out, "鶏 小麦 大豆 卵", "dish"),
-        food("ミートソースパスタ", "1皿", 24, 18, 92, .out, "小麦 牛 豚 乳", "dish"),
-        food("ハンバーガー", "1個", 13, 10, 31, .out, "牛 小麦 乳 卵", "dish"),
-    ]
-
-    /// 間食・酒
-    private static let snack: [MealFood] = [
-        food("プロテインバー", "1本", 15, 8, 15, .snack, "乳 大豆 小麦 ナッツ", "side"),
-        food("ショートケーキ", "1個 100g", 7, 15, 42, .snack, "卵 乳 小麦", ""),
-        food("ポテトチップス", "1袋 60g", 2.8, 21, 33, .snack, "", ""),
-        food("ビール", "350ml", 1, 0, 11, .snack, "", "", kcal: 137),
-    ]
-
-    private static func food(_ name: String, _ serving: String, _ protein: Double, _ fat: Double, _ carb: Double,
-                             _ category: MealFoodCategory, _ contains: String, _ roles: String,
-                             kcal: Double? = nil) -> MealFood {
-        MealFood(
-            name: name,
-            serving: serving,
-            macros: MealMacros(protein: protein, fat: fat, carb: carb,
-                               kcal: kcal ?? MealMacros.kcal(protein: protein, fat: fat, carb: carb)),
-            category: category,
-            contains: contains.split(separator: " ").map(String.init),
-            roles: roles.split(separator: " ").compactMap { MealFood.Role(rawValue: String($0)) }
-        )
-    }
-
     /// 言い換え。左の言葉を含む食品は、右の言葉でも見つかる
     private static let aliases: [(word: String, others: String)] = [
         ("ごはん", "白米 ご飯 米 ライス"), ("鮭", "さけ しゃけ サーモン"), ("卵", "たまご 玉子"),
         ("鶏", "とり チキン"), ("豚", "ぶた ポーク"), ("牛", "ぎゅう ビーフ"), ("まぐろ", "鮪"),
         ("さば", "鯖"), ("豆腐", "とうふ"), ("納豆", "なっとう"), ("枝豆", "えだまめ"),
+        ("えび", "海老 エビ"), ("ぶり", "鰤"),
+        ("あじ", "鯵"), ("いわし", "鰯"),
+        ("うどん", "饂飩"), ("そば", "蕎麦"),
+        ("しょうが", "生姜"), ("みそ", "味噌"),
+        ("なす", "茄子"), ("かぼちゃ", "南瓜"),
+        ("さつまいも", "さつま芋"), ("じゃがいも", "じゃが芋 馬鈴薯"),
+        ("から揚げ", "唐揚げ 唐揚 からあげ"), ("ギョーザ", "餃子"),
+        ("餃子", "ぎょうざ"), ("牛乳", "ミルク"),
+        ("青椒肉絲", "チンジャオロース"), ("回鍋肉", "ホイコーロー"),
+        ("棒棒鶏", "バンバンジー"), ("八宝菜", "はっぽうさい"),
+        ("酢豚", "すぶた"), ("雑炊", "ぞうすい"),
+        ("弁当", "べんとう"),
     ]
 
     /// 名前が検索語に当てはまるか。空白で区切った言葉はすべて含むこと

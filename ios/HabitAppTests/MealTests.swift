@@ -70,7 +70,11 @@ final class MealTests: XCTestCase {
     }
 
     func testFoodTable() {
-        XCTAssertEqual(MealFoods.all.count, 70)
+        // Web 版のテストにも同じ数を書いてある。片方だけ表を直すと、どちらかが落ちる
+        let totals = MealFoods.all.map(\.macros).total()
+        XCTAssertEqual(MealFoods.all.count, 485)
+        XCTAssertEqual([totals.protein, totals.fat, totals.carb, totals.kcal].map { $0.rounded() },
+                       [7367, 4484, 18085, 143107])
         XCTAssertEqual(Set(MealFoods.all.map(\.name)).count, MealFoods.all.count)
         XCTAssertTrue(MealFoods.all.allSatisfy { $0.macros.kcal > 0 })
         XCTAssertEqual(MealFoods.all.first { $0.name == "ビール" }?.macros.kcal, 137)
@@ -85,6 +89,7 @@ final class MealTests: XCTestCase {
         XCTAssertTrue(MealFoods.matches("鮭おにぎり", query: "さけ"))
         XCTAssertTrue(MealFoods.matches("から揚げ", query: "カラ揚げ"))
         XCTAssertTrue(MealFoods.matches("白ごはん（少なめ）", query: "ご飯 少なめ"))
+        XCTAssertTrue(MealFoods.matches("鶏のから揚げ定食（自炊）", query: "唐揚げ"))
         XCTAssertFalse(MealFoods.matches("牛丼（並）", query: "さけ"))
     }
 
@@ -92,7 +97,7 @@ final class MealTests: XCTestCase {
         let morning = MealRoom(eaten: [], target: target, hour: 7)
         XCTAssertEqual(morning.mealsLeft, 3)
         XCTAssertEqual(morning.share.kcal, 720, accuracy: 0.001)
-        let list = MealSuggest.list(for: morning, avoiding: ["鶏", "魚"])
+        let list = MealSuggest.list(for: morning, avoiding: ["鶏", "魚"], seed: "2026-12-31")
         XCTAssertGreaterThanOrEqual(list.count, 3)
         for suggestion in list {
             XCTAssertLessThanOrEqual(suggestion.macros.kcal, morning.remaining.kcal * 1.08)
@@ -103,12 +108,26 @@ final class MealTests: XCTestCase {
         // 夕方にたくさん残っていても、1 食の上限で考える
         let evening = MealRoom(eaten: [], target: target, hour: 18)
         XCTAssertTrue(evening.isCapped)
-        let top = try XCTUnwrap(MealSuggest.list(for: evening, avoiding: []).first)
+        let top = try XCTUnwrap(MealSuggest.list(for: evening, avoiding: [], seed: "2026-12-31").first)
         XCTAssertLessThanOrEqual(top.macros.fat * 9 / top.macros.kcal, 0.3)
 
         // 残りがわずかなら出さない
         let full = MealRoom(eaten: [MealEaten(meal: .lunch, total: target)], target: target, hour: 20)
-        XCTAssertTrue(MealSuggest.list(for: full, avoiding: []).isEmpty)
+        XCTAssertTrue(MealSuggest.list(for: full, avoiding: [], seed: "2026-12-31").isEmpty)
+    }
+
+    /// 日が変わると顔ぶれが変わり、肉・魚・主食・副菜が偏らない。Web 版と同じ並びになる
+    func testSuggestionsVary() {
+        let room = MealRoom(eaten: [], target: target, hour: 7)
+        let list = MealSuggest.list(for: room, avoiding: [], seed: "2026-12-31")
+        XCTAssertEqual(list.prefix(4).map(\.key), ["赤身ステーキ定食", "豚ヒレ肉", "グリルチキン定食", "鶏むね肉（皮つき）"])
+        XCTAssertEqual(list.map(\.key), MealSuggest.list(for: room, avoiding: [], seed: "2026-12-31").map(\.key))
+        XCTAssertNotEqual(list.map(\.key), MealSuggest.list(for: room, avoiding: [], seed: "2027-01-01").map(\.key))
+
+        let combos = list.filter { $0.parts.count > 1 }
+        XCTAssertEqual(combos.count, 9)
+        XCTAssertGreaterThanOrEqual(Set(combos.map { $0.parts[1].food.name }).count, 4)
+        XCTAssertGreaterThanOrEqual(Set(combos.map { $0.parts[2].food.name }).count, 4)
     }
 
     func testDefaultMeal() {
