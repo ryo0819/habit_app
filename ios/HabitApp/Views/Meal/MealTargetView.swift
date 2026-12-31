@@ -150,8 +150,8 @@ struct MealTargetView: View {
 
     /// 入力欄の値。足りないか、範囲の外なら nil
     private var typedValues: MealProfileValues? {
-        guard let age = MealNumber.parse(age), let height = MealNumber.parse(height),
-              let weight = MealNumber.parse(weight) else { return nil }
+        guard let age = MealNumber.parse(self.age), let height = MealNumber.parse(self.height),
+              let weight = MealNumber.parse(self.weight) else { return nil }
         let bodyFatPct = MealNumber.parse(bodyFat).flatMap { (3...70).contains($0) ? $0 : nil }
         var values = MealProfileValues(sex: sex, age: age, heightCm: height, weightKg: weight, bodyFatPct: bodyFatPct,
                                        activity: activity, goalRate: goalRate, proteinPerKg: proteinPerKg,

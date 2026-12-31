@@ -257,7 +257,7 @@ enum MealBackupService {
     }
 
     private static func applyProfile(_ record: MealBackupFile.ProfileRecord?, context: ModelContext) throws -> Int {
-        guard let record, let values = values(from: record) else { return 0 }
+        guard let record, let values = Self.values(from: record) else { return 0 }
         let updatedAt = record.updatedAt ?? .distantPast
         if let current = MealStore(context: context).profile() {
             guard updatedAt > current.updatedAt else { return 0 }

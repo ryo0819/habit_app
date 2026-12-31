@@ -266,7 +266,7 @@ struct MealEditSheet: View {
     private var draft: MealDraft? {
         let title = name.trimmingCharacters(in: .whitespaces)
         guard !title.isEmpty,
-              let quantity = MealNumber.parse(quantity), (0.01...MealNumber.maxQuantity).contains(quantity),
+              let quantity = MealNumber.parse(self.quantity), (0.01...MealNumber.maxQuantity).contains(quantity),
               let macros = MealMacros(protein: protein, fat: fat, carb: carb, kcal: kcal) else { return nil }
         return MealDraft(name: String(title.prefix(80)), serving: serving, quantity: quantity, macros: macros)
     }
