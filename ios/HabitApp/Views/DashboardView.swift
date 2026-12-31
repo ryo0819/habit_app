@@ -1,7 +1,7 @@
 import SwiftData
 import SwiftUI
 
-/// トップのダッシュボード。上に今年の残りと目標の日までを並べ、下に今日の習慣。
+/// トップのダッシュボード。上に今年の残りと目標の日までを並べ、下に今日の食事と今日の習慣。
 struct DashboardView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.scenePhase) private var scenePhase
@@ -11,6 +11,8 @@ struct DashboardView: View {
     private var habits: [Habit]
     @Query private var logs: [HabitLog]
     @Query(sort: \CountdownTarget.dayKey) private var targets: [CountdownTarget]
+    @Query private var mealEntries: [MealEntry]
+    @Query(sort: \MealProfile.updatedAt, order: .reverse) private var mealProfiles: [MealProfile]
 
     @State private var now = Date.now
 
@@ -30,6 +32,7 @@ struct DashboardView: View {
                         targetCard(today: today)
                     }
                     .fixedSize(horizontal: false, vertical: true)
+                    mealSummaryCard(mealEntries.filter { $0.dayKey == dayKey })
                     habitsCard(todays, doneIDs: doneIDs, dayKey: dayKey)
                 }
                 .padding(20)
@@ -98,6 +101,32 @@ struct DashboardView: View {
             }
         }
         return nil
+    }
+
+    /// 今日の食事。残りのカロリーとたんぱく質。タップで食事のページへ
+    private func mealSummaryCard(_ entries: [MealEntry]) -> some View {
+        let sum = entries.map(\.total).total()
+        let target = MealTargetPlan(mealProfiles.first?.values ?? .placeholder).target
+        let left = target.kcal - sum.kcal
+        return Button { router.go(to: .meal) } label: {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text("今日の食事").font(.subheadline).foregroundStyle(.secondary)
+                    Spacer()
+                    Text(verbatim: left < 0 ? "+\(MealNumber.whole(-left))kcal" : "あと\(MealNumber.whole(left))kcal")
+                        .font(.subheadline.weight(.medium))
+                        .monospacedDigit()
+                }
+                Text(MealAdvice.text(sum: sum, target: target, isPast: false, hasEntries: !entries.isEmpty))
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(18)
+            .background(CountdownPalette.card, in: RoundedRectangle(cornerRadius: 20))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("食事のページを開く")
     }
 
     private func habitsCard(_ todays: [Habit], doneIDs: Set<UUID>, dayKey: String) -> some View {

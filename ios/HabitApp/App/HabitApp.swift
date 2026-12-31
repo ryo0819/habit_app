@@ -3,7 +3,7 @@ import SwiftUI
 import UserNotifications
 
 /// 習慣アプリ。データは端末内の SwiftData だけに保存する。
-/// 起動するとダッシュボード。左上のメニューから 習慣／記録／残り日数／設定 へ移る。
+/// 起動するとダッシュボード。左上のメニューから 習慣／記録／食事／残り日数／設定 へ移る。
 @main
 struct HabitApp: App {
     private let container: ModelContainer
@@ -13,7 +13,11 @@ struct HabitApp: App {
 
     init() {
         do {
-            container = try ModelContainer(for: Habit.self, HabitLog.self, CountdownTarget.self)
+            container = try ModelContainer(
+                for: Habit.self, HabitLog.self, CountdownTarget.self,
+                MealEntry.self, MealProfile.self, MealBodyRecord.self,
+                MealTaskCheck.self, MealTask.self, MealDayTarget.self
+            )
         } catch {
             fatalError("データの置き場所を開けませんでした: \(error)")
         }

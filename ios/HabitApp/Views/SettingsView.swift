@@ -7,6 +7,7 @@ struct SettingsView: View {
     @Environment(\.modelContext) private var context
     @Query private var habits: [Habit]
     @Query private var logs: [HabitLog]
+    @Query private var mealEntries: [MealEntry]
     @AppStorage("lastExportAt") private var lastExportAt: Double = 0
 
     @State private var exportDocument: BackupDocument?
@@ -26,11 +27,12 @@ struct SettingsView: View {
                 } header: {
                     Text("バックアップ")
                 } footer: {
-                    Text("最後に書き出した日時：\(lastExportText)。iPhoneを替えるときやデータが消えたときに、書き出したファイルから戻せます。")
+                    Text("最後に書き出した日時：\(lastExportText)。iPhoneを替えるときやデータが消えたときに、書き出したファイルから戻せます。ここで書き出すのは習慣だけで、食事の記録は「食事」ページの「目標」から書き出します。")
                 }
                 Section("いまのデータ") {
                     LabeledContent("習慣", value: "\(habits.count)件")
                     LabeledContent("完了の記録", value: "\(logs.count)件")
+                    LabeledContent("食事の記録", value: "\(mealEntries.count)件")
                     LabeledContent("保存先", value: "このiPhoneの中だけ")
                 }
             }
