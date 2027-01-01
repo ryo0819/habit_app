@@ -14,6 +14,19 @@ struct YearProgress: Equatable {
     var percentText: String { "\(Int((fraction * 100).rounded()))%" }
 }
 
+/// 秒まで出す残り時間
+struct TimeLeft: Equatable {
+    let days: Int
+    let hours: Int
+    let minutes: Int
+    let seconds: Int
+
+    /// 「13時間05分09秒」
+    var clockText: String { String(format: "%d時間%02d分%02d秒", hours, minutes, seconds) }
+    /// 「74日 13時間05分09秒」。1日を切ったら時間から。
+    var text: String { days > 0 ? "\(days)日 \(clockText)" : clockText }
+}
+
 /// 残り日数の計算。アプリとウィジェットの両方で使う。
 enum CountdownMath {
     static func year(of date: Date, calendar: Calendar = .current) -> YearProgress {
@@ -38,6 +51,18 @@ enum CountdownMath {
     static func days(from date: Date, to target: Date, calendar: Calendar = .current) -> Int {
         calendar.dateComponents([.day], from: calendar.startOfDay(for: date),
                                 to: calendar.startOfDay(for: target)).day ?? 0
+    }
+
+    /// now から end までの残り時間。end を過ぎていれば nil。
+    static func timeLeft(from now: Date, to end: Date, calendar: Calendar = .current) -> TimeLeft? {
+        guard now < end else { return nil }
+        let c = calendar.dateComponents([.day, .hour, .minute, .second], from: now, to: end)
+        return TimeLeft(days: c.day ?? 0, hours: c.hour ?? 0, minutes: c.minute ?? 0, seconds: c.second ?? 0)
+    }
+
+    /// 今年が終わるまでの残り時間。日数は YearProgress.left（今日を含めない残り日数）と同じになる。
+    static func yearTimeLeft(from now: Date, calendar: Calendar = .current) -> TimeLeft? {
+        calendar.dateInterval(of: .year, for: now).flatMap { timeLeft(from: now, to: $0.end, calendar: calendar) }
     }
 
     /// 「75日」「今日」「終了」

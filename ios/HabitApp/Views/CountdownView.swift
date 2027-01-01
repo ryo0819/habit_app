@@ -59,9 +59,19 @@ struct CountdownView: View {
     private func summary(_ year: YearProgress, today: Date) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("今年の残り").font(.subheadline).foregroundStyle(.secondary)
-            Text(verbatim: "\(year.left)日")
-                .font(.system(size: 48, weight: .bold))
+            // 日数と時間を同じ時刻から出し、0時をまたぐときもずれないようにする
+            TimelineView(.periodic(from: today, by: 1)) { timeline in
+                let time = CountdownMath.yearTimeLeft(from: timeline.date)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(verbatim: "\(time?.days ?? year.left)日")
+                        .font(.system(size: 48, weight: .bold))
+                    Text(verbatim: time?.clockText ?? "")
+                        .font(.title2.weight(.semibold))
+                }
                 .monospacedDigit()
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.updatesFrequently)
+            }
             ProgressBar(fraction: year.fraction, height: 10)
             Text(verbatim: "\(year.year)年の\(year.percentText)が経過")
                 .font(.footnote).foregroundStyle(.secondary)
@@ -102,6 +112,7 @@ private struct TargetRow: View {
                     if let date = target.date {
                         Text(date.formatted(.dateTime.year().month().day().weekday()))
                             .font(.footnote).foregroundStyle(.secondary)
+                        if let days, days > 0 { timeLeft(to: date) }
                     }
                 }
                 Spacer()
@@ -115,6 +126,20 @@ private struct TargetRow: View {
         }
         .buttonStyle(.plain)
         .accessibilityHint("タップで編集")
+    }
+
+    /// 目標の日の0時までの残り時間。右の日数は日付だけで数えるので、明日なら「1日」と「0時まで 13時間…」になる。
+    private func timeLeft(to date: Date) -> some View {
+        TimelineView(.periodic(from: today, by: 1)) { timeline in
+            if let time = CountdownMath.timeLeft(from: timeline.date, to: date) {
+                Text(verbatim: "0時まで \(time.text)")
+                    .font(.footnote)
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .accessibilityAddTraits(.updatesFrequently)
+            }
+        }
     }
 }
 
@@ -138,7 +163,7 @@ struct TargetEditorView: View {
                 Section {
                     DatePicker("日付", selection: $date, displayedComponents: .date)
                 } footer: {
-                    Text("今日からこの日までの日数を出します。明日なら「1日」、当日は「今日」です。")
+                    Text("今日からこの日までの日数を出します。明日なら「1日」、当日は「今日」です。残り時間は、この日の0時までを秒まで出します。")
                 }
                 if target != nil {
                     Section {

@@ -44,6 +44,31 @@ final class CountdownMathTests: XCTestCase {
         XCTAssertEqual(CountdownMath.label(daysLeft: -3), "終了")
     }
 
+    func testYearTimeLeft() {
+        let now = tokyo.date(bySettingHour: 10, minute: 54, second: 51, of: day("2027-01-02"))!
+        let time = CountdownMath.yearTimeLeft(from: now, calendar: tokyo)
+        XCTAssertEqual(time, TimeLeft(days: 363, hours: 13, minutes: 5, seconds: 9))
+        XCTAssertEqual(time?.clockText, "13時間05分09秒")
+        XCTAssertEqual(time?.days, CountdownMath.year(of: now, calendar: tokyo).left)
+        // 年が終わる1秒前と、年が変わった瞬間
+        let newYear = day("2028-01-01")
+        XCTAssertEqual(CountdownMath.yearTimeLeft(from: newYear.addingTimeInterval(-1), calendar: tokyo),
+                       TimeLeft(days: 0, hours: 0, minutes: 0, seconds: 1))
+        XCTAssertEqual(CountdownMath.yearTimeLeft(from: newYear, calendar: tokyo),
+                       TimeLeft(days: 366, hours: 0, minutes: 0, seconds: 0))
+    }
+
+    func testTimeLeftToTarget() {
+        let now = tokyo.date(bySettingHour: 15, minute: 30, second: 0, of: day("2026-12-29"))!
+        func text(_ key: String) -> String? {
+            CountdownMath.timeLeft(from: now, to: day(key), calendar: tokyo)?.text
+        }
+        XCTAssertEqual(text("2027-03-14"), "74日 8時間30分00秒")
+        XCTAssertEqual(text("2026-12-30"), "8時間30分00秒")
+        XCTAssertNil(text("2026-12-29"))   // 当日はもう0時を過ぎている
+        XCTAssertNil(text("2026-12-01"))
+    }
+
     func testNextMidnights() {
         let now = tokyo.date(bySettingHour: 15, minute: 30, second: 0, of: day("2026-12-29"))!
         let midnights = CountdownMath.nextMidnights(after: now, count: 3, calendar: tokyo)
